@@ -1,0 +1,2014 @@
+{
+"names": {
+"~TSMC": [
+"TSMC",
+"Taiwan Semiconductor Manufacturing",
+"Taiwan Semiconductor"
+],
+"~Samsung": [
+"Samsung Electronics",
+"Samsung"
+],
+"~SK hynix": [
+"SK hynix",
+"SK Hynix",
+"Hynix"
+],
+"~Foxconn": [
+"Foxconn",
+"Hon Hai Precision",
+"Hon Hai"
+],
+"~Pegatron": [
+"Pegatron"
+],
+"~Wistron": [
+"Wistron",
+"Wiwynn"
+],
+"~Quanta Computer": [
+"Quanta Computer"
+],
+"~Compal": [
+"Compal"
+],
+"~Inventec": [
+"Inventec"
+],
+"~UMC": [
+"United Microelectronics",
+"UMC"
+],
+"~GlobalFoundries": [
+"GlobalFoundries",
+"GLOBALFOUNDRIES"
+],
+"~ASE Technology": [
+"ASE Technology",
+"Advanced Semiconductor Engineering",
+"Siliconware Precision",
+"SPIL"
+],
+"~Amkor": [
+"Amkor"
+],
+"~ASML": [
+"ASML"
+],
+"~Tokyo Electron": [
+"Tokyo Electron"
+],
+"~Kioxia": [
+"Kioxia"
+],
+"~Murata": [
+"Murata"
+],
+"~TDK": [
+"TDK"
+],
+"~Sony": [
+"Sony"
+],
+"~Panasonic": [
+"Panasonic"
+],
+"~LG": [
+"LG Energy Solution",
+"LG Display",
+"LG Chem",
+"LG Electronics",
+"LG Innotek"
+],
+"~CATL": [
+"CATL",
+"Contemporary Amperex"
+],
+"~BYD": [
+"BYD"
+],
+"~BOE": [
+"BOE Technology"
+],
+"~Luxshare": [
+"Luxshare"
+],
+"~Fabrinet": [
+"Fabrinet"
+],
+"~Celestica": [
+"Celestica"
+],
+"~Sanmina": [
+"Sanmina"
+],
+"~Infineon": [
+"Infineon"
+],
+"~STMicroelectronics": [
+"STMicroelectronics"
+],
+"~Arm": [
+"Arm Limited",
+"Arm Holdings",
+"Arm Ltd"
+],
+"~MediaTek": [
+"MediaTek"
+],
+"~Huawei": [
+"Huawei"
+],
+"~ZTE": [
+"ZTE"
+],
+"~Xiaomi": [
+"Xiaomi"
+],
+"~Lenovo": [
+"Lenovo"
+],
+"~Ericsson": [
+"Ericsson"
+],
+"~Nokia": [
+"Nokia"
+],
+"~Siemens": [
+"Siemens Healthineers",
+"Siemens Energy",
+"Siemens Gamesa",
+"Siemens"
+],
+"~Bosch": [
+"Robert Bosch",
+"Bosch"
+],
+"~Airbus": [
+"Airbus"
+],
+"~Rolls-Royce": [
+"Rolls-Royce"
+],
+"~Safran": [
+"Safran",
+"CFM International"
+],
+"~Spirit AeroSystems": [
+"Spirit AeroSystems",
+"Spirit Aerosystems"
+],
+"~Embraer": [
+"Embraer"
+],
+"~Bombardier": [
+"Bombardier"
+],
+"~Mitsubishi": [
+"Mitsubishi Heavy Industries",
+"Mitsubishi"
+],
+"~Toyota": [
+"Toyota"
+],
+"~Honda": [
+"Honda"
+],
+"~Nissan": [
+"Nissan"
+],
+"~Hyundai": [
+"Hyundai",
+"Kia"
+],
+"~Volkswagen": [
+"Volkswagen"
+],
+"~BMW": [
+"BMW"
+],
+"~Mercedes-Benz": [
+"Mercedes-Benz",
+"Daimler"
+],
+"~Stellantis": [
+"Stellantis"
+],
+"~Volvo": [
+"Volvo"
+],
+"~Rivian": [
+"Rivian"
+],
+"~Magna": [
+"Magna International"
+],
+"~Denso": [
+"Denso",
+"DENSO"
+],
+"~Novartis": [
+"Novartis"
+],
+"~Roche": [
+"Roche",
+"Genentech"
+],
+"~Sanofi": [
+"Sanofi"
+],
+"~GSK": [
+"GlaxoSmithKline",
+"GSK"
+],
+"~AstraZeneca": [
+"AstraZeneca"
+],
+"~Novo Nordisk": [
+"Novo Nordisk"
+],
+"~Bayer": [
+"Bayer"
+],
+"~BioNTech": [
+"BioNTech"
+],
+"~Takeda": [
+"Takeda"
+],
+"~Lonza": [
+"Lonza"
+],
+"~Samsung Biologics": [
+"Samsung Biologics"
+],
+"~WuXi": [
+"WuXi Biologics",
+"WuXi AppTec",
+"WuXi"
+],
+"~Catalent": [
+"Catalent"
+],
+"~Fujifilm": [
+"Fujifilm Diosynth",
+"FUJIFILM Diosynth",
+"Fujifilm",
+"FUJIFILM"
+],
+"~Medline": [
+"Medline"
+],
+"~Owens & Minor": [
+"Owens & Minor"
+],
+"~Walgreens": [
+"Walgreens",
+"Walgreen"
+],
+"~Rite Aid": [
+"Rite Aid"
+],
+"~Albertsons": [
+"Albertsons",
+"Safeway"
+],
+"~Ahold Delhaize": [
+"Ahold Delhaize",
+"Ahold"
+],
+"~Publix": [
+"Publix"
+],
+"~Aldi": [
+"Aldi",
+"ALDI"
+],
+"~Carrefour": [
+"Carrefour"
+],
+"~Tesco": [
+"Tesco"
+],
+"~C&S Wholesale": [
+"C&S Wholesale"
+],
+"~UNFI": [
+"United Natural Foods",
+"UNFI"
+],
+"~McLane": [
+"McLane"
+],
+"~US Foods": [
+"US Foods",
+"U.S. Foods"
+],
+"~Performance Food Group": [
+"Performance Food Group"
+],
+"~Nestlé": [
+"Nestlé",
+"Nestle"
+],
+"~Unilever": [
+"Unilever"
+],
+"~Coca-Cola bottlers": [
+"Coca-Cola FEMSA",
+"Coca-Cola Europacific Partners",
+"Coca-Cola HBC",
+"Arca Continental"
+],
+"~Alibaba": [
+"Alibaba"
+],
+"~Tencent": [
+"Tencent"
+],
+"~Saudi Aramco": [
+"Saudi Aramco",
+"Aramco"
+],
+"~Shell": [
+"Royal Dutch Shell",
+"Shell plc"
+],
+"~BP": [
+"BP p.l.c.",
+"BP plc"
+],
+"~TotalEnergies": [
+"TotalEnergies"
+],
+"~Equinor": [
+"Equinor"
+],
+"~QatarEnergy": [
+"QatarEnergy",
+"Qatar Petroleum"
+],
+"~PDVSA": [
+"PDVSA"
+],
+"~Pemex": [
+"PEMEX",
+"Pemex"
+],
+"~Vestas": [
+"Vestas"
+],
+"~Chinese solar makers": [
+"Trina Solar",
+"LONGi",
+"JinkoSolar",
+"JA Solar"
+],
+"~Vale": [
+"Vale S.A."
+],
+"~Rio Tinto": [
+"Rio Tinto"
+],
+"~BHP": [
+"BHP"
+],
+"~Glencore": [
+"Glencore"
+],
+"~ArcelorMittal": [
+"ArcelorMittal"
+],
+"~BASF": [
+"BASF"
+],
+"~SAP": [
+"SAP SE"
+],
+"~Infosys": [
+"Infosys"
+],
+"~Tata": [
+"Tata Consultancy Services",
+"Tata"
+],
+"~Maersk": [
+"Maersk"
+],
+"~DHL": [
+"DHL"
+],
+"~IKEA": [
+"IKEA"
+],
+"~OpenAI": [
+"OpenAI"
+],
+"~Anthropic": [
+"Anthropic"
+],
+"~SpaceX": [
+"SpaceX"
+],
+"~Fannie Mae and Freddie Mac": [
+"Fannie Mae",
+"Freddie Mac"
+],
+"~Department of Defense": [
+"Department of Defense",
+"Department of War",
+"DoD"
+],
+"~NASA": [
+"NASA"
+],
+"~Flex": [
+"Flex Ltd"
+],
+"~Benchmark Electronics": [
+"Benchmark Electronics"
+],
+"~Japanese glass makers": [
+"Nippon Electric Glass",
+"AGC Inc"
+],
+"~Yazaki": [
+"Yazaki"
+],
+"~Li & Fung": [
+"Li & Fung"
+],
+"~Shenzhou": [
+"Shenzhou International"
+],
+"~Pou Chen": [
+"Pou Chen",
+"Pou Yuen"
+],
+"~Feng Tay": [
+"Feng Tay"
+],
+"GOOGL": [
+"Google",
+"Alphabet Inc"
+],
+"AMZN": [
+"Amazon.com",
+"Amazon Web Services",
+"Amazon",
+"AWS"
+],
+"META": [
+"Meta Platforms",
+"Facebook"
+],
+"MSFT": [
+"Microsoft"
+],
+"AAPL": [
+"Apple Inc",
+"Apple"
+],
+"NVDA": [
+"NVIDIA",
+"Nvidia"
+],
+"WMT": [
+"Walmart",
+"Wal-Mart",
+"Sam's Club"
+],
+"TGT": [
+"Target Corporation",
+"Target Corp"
+],
+"COST": [
+"Costco"
+],
+"HD": [
+"Home Depot"
+],
+"LOW": [
+"Lowe’s",
+"Lowe's",
+"Lowes"
+],
+"KR": [
+"Kroger"
+],
+"CVS": [
+"CVS"
+],
+"MCK": [
+"McKesson"
+],
+"COR": [
+"Cencora",
+"AmerisourceBergen"
+],
+"CAH": [
+"Cardinal Health"
+],
+"BA": [
+"Boeing"
+],
+"LMT": [
+"Lockheed Martin",
+"Lockheed"
+],
+"RTX": [
+"Raytheon",
+"RTX",
+"Pratt & Whitney"
+],
+"GD": [
+"General Dynamics"
+],
+"NOC": [
+"Northrop Grumman"
+],
+"GE": [
+"GE Aerospace",
+"General Electric"
+],
+"GEV": [
+"GE Vernova"
+],
+"GEHC": [
+"GE HealthCare"
+],
+"GM": [
+"General Motors",
+"GM"
+],
+"F": [
+"Ford Motor",
+"Ford"
+],
+"TSLA": [
+"Tesla"
+],
+"CAT": [
+"Caterpillar"
+],
+"DE": [
+"John Deere",
+"Deere & Company"
+],
+"INTC": [
+"Intel"
+],
+"AMD": [
+"Advanced Micro Devices",
+"AMD"
+],
+"AVGO": [
+"Broadcom"
+],
+"QCOM": [
+"Qualcomm"
+],
+"MU": [
+"Micron"
+],
+"TXN": [
+"Texas Instruments"
+],
+"ADI": [
+"Analog Devices"
+],
+"CSCO": [
+"Cisco"
+],
+"DELL": [
+"Dell"
+],
+"HPQ": [
+"HP Inc"
+],
+"HPE": [
+"Hewlett Packard Enterprise"
+],
+"IBM": [
+"IBM",
+"International Business Machines"
+],
+"ORCL": [
+"Oracle"
+],
+"CRM": [
+"Salesforce"
+],
+"SMCI": [
+"Super Micro",
+"Supermicro"
+],
+"WDC": [
+"Western Digital"
+],
+"SNDK": [
+"SanDisk",
+"Sandisk"
+],
+"STX": [
+"Seagate"
+],
+"JBL": [
+"Jabil"
+],
+"APH": [
+"Amphenol"
+],
+"GLW": [
+"Corning Incorporated"
+],
+"T": [
+"AT&T"
+],
+"VZ": [
+"Verizon"
+],
+"TMUS": [
+"T-Mobile"
+],
+"CMCSA": [
+"Comcast"
+],
+"CHTR": [
+"Charter Communications"
+],
+"DIS": [
+"Disney"
+],
+"NFLX": [
+"Netflix"
+],
+"UPS": [
+"United Parcel Service",
+"UPS"
+],
+"FDX": [
+"FedEx"
+],
+"UNP": [
+"Union Pacific"
+],
+"CSX": [
+"CSX"
+],
+"NSC": [
+"Norfolk Southern"
+],
+"DAL": [
+"Delta Air Lines"
+],
+"UAL": [
+"United Airlines"
+],
+"LUV": [
+"Southwest Airlines"
+],
+"PFE": [
+"Pfizer"
+],
+"MRK": [
+"Merck"
+],
+"LLY": [
+"Eli Lilly"
+],
+"ABBV": [
+"AbbVie"
+],
+"BMY": [
+"Bristol-Myers Squibb",
+"Bristol Myers Squibb"
+],
+"JNJ": [
+"Johnson & Johnson"
+],
+"AMGN": [
+"Amgen"
+],
+"GILD": [
+"Gilead"
+],
+"REGN": [
+"Regeneron"
+],
+"BIIB": [
+"Biogen"
+],
+"MRNA": [
+"Moderna"
+],
+"TMO": [
+"Thermo Fisher"
+],
+"UNH": [
+"UnitedHealth",
+"Optum"
+],
+"CI": [
+"Express Scripts",
+"Cigna"
+],
+"ELV": [
+"Elevance",
+"Anthem"
+],
+"HUM": [
+"Humana"
+],
+"KO": [
+"Coca-Cola Company",
+"Coca-Cola"
+],
+"PEP": [
+"PepsiCo"
+],
+"MCD": [
+"McDonald’s",
+"McDonald's"
+],
+"SBUX": [
+"Starbucks"
+],
+"SYY": [
+"Sysco"
+],
+"DG": [
+"Dollar General"
+],
+"DLTR": [
+"Dollar Tree"
+],
+"BBY": [
+"Best Buy"
+],
+"MDLZ": [
+"Mondelez",
+"Mondelēz"
+],
+"GIS": [
+"General Mills"
+],
+"KHC": [
+"Kraft Heinz"
+],
+"TSN": [
+"Tyson Foods"
+],
+"NKE": [
+"Nike",
+"NIKE"
+],
+"V": [
+"Visa Inc",
+"Visa"
+],
+"MA": [
+"Mastercard"
+],
+"PYPL": [
+"PayPal"
+],
+"AXP": [
+"American Express"
+],
+"JPM": [
+"JPMorgan"
+],
+"XOM": [
+"ExxonMobil",
+"Exxon Mobil"
+],
+"CVX": [
+"Chevron"
+],
+"COP": [
+"ConocoPhillips"
+],
+"MPC": [
+"Marathon Petroleum"
+],
+"PSX": [
+"Phillips 66"
+],
+"VLO": [
+"Valero"
+],
+"SLB": [
+"Schlumberger",
+"SLB"
+],
+"HAL": [
+"Halliburton"
+],
+"BKR": [
+"Baker Hughes"
+],
+"KMI": [
+"Kinder Morgan"
+],
+"WMB": [
+"Williams Companies"
+],
+"OKE": [
+"ONEOK"
+],
+"NUE": [
+"Nucor"
+],
+"STLD": [
+"Steel Dynamics"
+],
+"LIN": [
+"Linde"
+],
+"APD": [
+"Air Products"
+],
+"DOW": [
+"Dow Inc",
+"Dow Chemical"
+],
+"DD": [
+"DuPont"
+],
+"HON": [
+"Honeywell"
+],
+"EMR": [
+"Emerson"
+],
+"ETN": [
+"Eaton"
+],
+"CMI": [
+"Cummins"
+],
+"PCAR": [
+"PACCAR"
+],
+"EQIX": [
+"Equinix"
+],
+"DLR": [
+"Digital Realty"
+],
+"AMT": [
+"American Tower"
+],
+"CCI": [
+"Crown Castle"
+],
+"ABNB": [
+"Airbnb"
+],
+"UBER": [
+"Uber"
+],
+"BKNG": [
+"Booking.com",
+"Booking Holdings"
+],
+"EXPE": [
+"Expedia"
+],
+"MAR": [
+"Marriott"
+],
+"HLT": [
+"Hilton"
+],
+"TSCO": [
+"Tractor Supply"
+],
+"EBAY": [
+"eBay"
+],
+"NOW": [
+"ServiceNow"
+],
+"WDAY": [
+"Workday"
+],
+"ACN": [
+"Accenture"
+],
+"WM": [
+"Waste Management"
+],
+"SHW": [
+"Sherwin-Williams"
+],
+"CRH": [
+"CRH"
+],
+"AMAT": [
+"Applied Materials"
+],
+"LRCX": [
+"Lam Research"
+],
+"KLAC": [
+"KLA"
+],
+"TEL": [
+"TE Connectivity"
+],
+"NXPI": [
+"NXP"
+],
+"MCHP": [
+"Microchip Technology"
+],
+"ON": [
+"onsemi",
+"ON Semiconductor"
+],
+"DHR": [
+"Danaher"
+],
+"BDX": [
+"Becton Dickinson",
+"Becton, Dickinson"
+],
+"MDT": [
+"Medtronic"
+],
+"ABT": [
+"Abbott"
+],
+"BSX": [
+"Boston Scientific"
+],
+"DVA": [
+"DaVita"
+],
+"HCA": [
+"HCA"
+],
+"LH": [
+"Labcorp"
+],
+"DGX": [
+"Quest Diagnostics"
+],
+"WST": [
+"West Pharmaceutical"
+],
+"PLTR": [
+"Palantir"
+],
+"VST": [
+"Vistra"
+],
+"CEG": [
+"Constellation Energy"
+],
+"NEE": [
+"NextEra",
+"Florida Power & Light"
+],
+"DUK": [
+"Duke Energy"
+],
+"SO": [
+"Southern Company"
+],
+"ADM": [
+"Archer-Daniels-Midland",
+"ADM"
+],
+"BG": [
+"Bunge"
+],
+"AMCR": [
+"Amcor"
+],
+"IP": [
+"International Paper"
+],
+"KDP": [
+"Keurig Dr Pepper",
+"Dr Pepper"
+],
+"STZ": [
+"Constellation Brands"
+],
+"PM": [
+"Philip Morris International"
+],
+"MO": [
+"Altria"
+],
+"TJX": [
+"TJX"
+],
+"ROST": [
+"Ross Stores"
+],
+"ULTA": [
+"Ulta"
+],
+"AZO": [
+"AutoZone"
+],
+"GPC": [
+"Genuine Parts Company",
+"NAPA"
+],
+"GWW": [
+"Grainger"
+],
+"FAST": [
+"Fastenal"
+],
+"RCL": [
+"Royal Caribbean"
+],
+"CCL": [
+"Carnival"
+],
+"BX": [
+"Blackstone"
+],
+"KKR": [
+"KKR"
+],
+"BLK": [
+"BlackRock"
+],
+"GS": [
+"Goldman Sachs"
+],
+"SW": [
+"Smurfit Westrock",
+"WestRock"
+],
+"HII": [
+"Huntington Ingalls"
+],
+"TDG": [
+"TransDigm"
+],
+"HWM": [
+"Howmet"
+],
+"LHX": [
+"L3Harris"
+],
+"TXT": [
+"Textron"
+],
+"JCI": [
+"Johnson Controls"
+],
+"CARR": [
+"Carrier Global"
+],
+"OTIS": [
+"Otis"
+],
+"URI": [
+"United Rentals"
+],
+"ISRG": [
+"Intuitive Surgical"
+],
+"SYK": [
+"Stryker"
+],
+"EW": [
+"Edwards Lifesciences"
+],
+"ZTS": [
+"Zoetis"
+],
+"VRTX": [
+"Vertex Pharmaceuticals"
+],
+"FSLR": [
+"First Solar"
+],
+"ANET": [
+"Arista"
+],
+"COHR": [
+"Coherent Corp"
+],
+"LITE": [
+"Lumentum"
+],
+"CIEN": [
+"Ciena"
+]
+},
+"where": {
+"~TSMC": [
+"TSMC",
+"Chip foundry",
+"Hsinchu, Taiwan",
+121.0,
+24.78
+],
+"~Samsung": [
+"Samsung",
+"Chips, memory and displays",
+"Suwon, South Korea",
+127.05,
+37.26
+],
+"~SK hynix": [
+"SK hynix",
+"Memory chips",
+"Icheon, South Korea",
+127.49,
+37.25
+],
+"~Foxconn": [
+"Foxconn",
+"Electronics assembly",
+"New Taipei, Taiwan",
+121.45,
+24.98
+],
+"~Pegatron": [
+"Pegatron",
+"Electronics assembly",
+"Taipei, Taiwan",
+121.5,
+25.11
+],
+"~Wistron": [
+"Wistron",
+"Server and PC assembly",
+"Taipei, Taiwan",
+121.57,
+25.06
+],
+"~Quanta Computer": [
+"Quanta Computer",
+"Laptop and server assembly",
+"Taoyuan, Taiwan",
+121.38,
+25.05
+],
+"~Compal": [
+"Compal",
+"Laptop assembly",
+"Taipei, Taiwan",
+121.57,
+25.08
+],
+"~Inventec": [
+"Inventec",
+"Server and laptop assembly",
+"Taipei, Taiwan",
+121.52,
+25.09
+],
+"~UMC": [
+"UMC",
+"Chip foundry",
+"Hsinchu, Taiwan",
+121.0,
+24.78
+],
+"~GlobalFoundries": [
+"GlobalFoundries",
+"Chip foundry",
+"Malta, New York",
+-73.77,
+42.97
+],
+"~ASE Technology": [
+"ASE Technology",
+"Chip packaging",
+"Kaohsiung, Taiwan",
+120.3,
+22.72
+],
+"~Amkor": [
+"Amkor",
+"Chip packaging",
+"Tempe, Arizona",
+-111.93,
+33.35
+],
+"~ASML": [
+"ASML",
+"Chipmaking machines",
+"Veldhoven, Netherlands",
+5.41,
+51.41
+],
+"~Tokyo Electron": [
+"Tokyo Electron",
+"Chipmaking machines",
+"Tokyo, Japan",
+139.74,
+35.67
+],
+"~Kioxia": [
+"Kioxia",
+"Flash memory",
+"Tokyo, Japan",
+139.75,
+35.64
+],
+"~Murata": [
+"Murata",
+"Electronic parts",
+"Kyoto, Japan",
+135.72,
+34.93
+],
+"~TDK": [
+"TDK",
+"Electronic parts",
+"Tokyo, Japan",
+139.77,
+35.68
+],
+"~Sony": [
+"Sony",
+"Electronics and image sensors",
+"Tokyo, Japan",
+139.75,
+35.63
+],
+"~Panasonic": [
+"Panasonic",
+"Batteries and electronics",
+"Osaka, Japan",
+135.57,
+34.74
+],
+"~LG": [
+"LG",
+"Batteries and displays",
+"Seoul, South Korea",
+126.93,
+37.53
+],
+"~CATL": [
+"CATL",
+"Batteries",
+"Ningde, China",
+119.55,
+26.66
+],
+"~BYD": [
+"BYD",
+"Batteries and vehicles",
+"Shenzhen, China",
+114.36,
+22.69
+],
+"~BOE": [
+"BOE",
+"Displays",
+"Beijing, China",
+116.5,
+39.78
+],
+"~Luxshare": [
+"Luxshare",
+"Electronics assembly",
+"Dongguan, China",
+113.9,
+22.8
+],
+"~Fabrinet": [
+"Fabrinet",
+"Optical and electronic assembly",
+"Pathum Thani, Thailand",
+100.6,
+14.07
+],
+"~Celestica": [
+"Celestica",
+"Electronics assembly",
+"Toronto, Canada",
+-79.38,
+43.65
+],
+"~Sanmina": [
+"Sanmina",
+"Electronics assembly",
+"San Jose, California",
+-121.93,
+37.4
+],
+"~Infineon": [
+"Infineon",
+"Chips",
+"Munich, Germany",
+11.58,
+48.08
+],
+"~STMicroelectronics": [
+"STMicroelectronics",
+"Chips",
+"Geneva, Switzerland",
+6.06,
+46.17
+],
+"~Arm": [
+"Arm",
+"Chip designs",
+"Cambridge, United Kingdom",
+0.18,
+52.18
+],
+"~MediaTek": [
+"MediaTek",
+"Chips",
+"Hsinchu, Taiwan",
+121.0,
+24.78
+],
+"~Huawei": [
+"Huawei",
+"Telecom equipment",
+"Shenzhen, China",
+114.06,
+22.65
+],
+"~ZTE": [
+"ZTE",
+"Telecom equipment",
+"Shenzhen, China",
+113.95,
+22.54
+],
+"~Xiaomi": [
+"Xiaomi",
+"Phones",
+"Beijing, China",
+116.31,
+40.04
+],
+"~Lenovo": [
+"Lenovo",
+"Computers",
+"Beijing, China",
+116.29,
+40.05
+],
+"~Ericsson": [
+"Ericsson",
+"Telecom equipment",
+"Stockholm, Sweden",
+17.95,
+59.4
+],
+"~Nokia": [
+"Nokia",
+"Telecom equipment",
+"Espoo, Finland",
+24.76,
+60.22
+],
+"~Siemens": [
+"Siemens",
+"Industrial and medical equipment",
+"Munich, Germany",
+11.58,
+48.14
+],
+"~Bosch": [
+"Bosch",
+"Car parts",
+"Gerlingen, Germany",
+9.03,
+48.8
+],
+"~Airbus": [
+"Airbus",
+"Aircraft",
+"Toulouse, France",
+1.36,
+43.62
+],
+"~Rolls-Royce": [
+"Rolls-Royce",
+"Jet engines",
+"Derby, United Kingdom",
+-1.46,
+52.9
+],
+"~Safran": [
+"Safran",
+"Jet engines",
+"Paris, France",
+2.29,
+48.84
+],
+"~Spirit AeroSystems": [
+"Spirit AeroSystems",
+"Aircraft bodies",
+"Wichita, Kansas",
+-97.27,
+37.62
+],
+"~Embraer": [
+"Embraer",
+"Aircraft",
+"São José dos Campos, Brazil",
+-45.86,
+-23.23
+],
+"~Bombardier": [
+"Bombardier",
+"Aircraft",
+"Montreal, Canada",
+-73.75,
+45.48
+],
+"~Mitsubishi": [
+"Mitsubishi",
+"Industrial equipment",
+"Tokyo, Japan",
+139.76,
+35.68
+],
+"~Toyota": [
+"Toyota",
+"Vehicles",
+"Toyota City, Japan",
+137.16,
+35.06
+],
+"~Honda": [
+"Honda",
+"Vehicles",
+"Tokyo, Japan",
+139.74,
+35.67
+],
+"~Nissan": [
+"Nissan",
+"Vehicles",
+"Yokohama, Japan",
+139.63,
+35.46
+],
+"~Hyundai": [
+"Hyundai",
+"Vehicles",
+"Seoul, South Korea",
+127.04,
+37.46
+],
+"~Volkswagen": [
+"Volkswagen",
+"Vehicles",
+"Wolfsburg, Germany",
+10.79,
+52.43
+],
+"~BMW": [
+"BMW",
+"Vehicles",
+"Munich, Germany",
+11.56,
+48.18
+],
+"~Mercedes-Benz": [
+"Mercedes-Benz",
+"Vehicles",
+"Stuttgart, Germany",
+9.23,
+48.78
+],
+"~Stellantis": [
+"Stellantis",
+"Vehicles",
+"Hoofddorp, Netherlands",
+4.69,
+52.3
+],
+"~Volvo": [
+"Volvo",
+"Vehicles",
+"Gothenburg, Sweden",
+11.97,
+57.71
+],
+"~Rivian": [
+"Rivian",
+"Vehicles",
+"Irvine, California",
+-117.75,
+33.66
+],
+"~Magna": [
+"Magna",
+"Car parts",
+"Aurora, Canada",
+-79.45,
+43.98
+],
+"~Denso": [
+"Denso",
+"Car parts",
+"Kariya, Japan",
+137.0,
+34.99
+],
+"~Novartis": [
+"Novartis",
+"Medicines",
+"Basel, Switzerland",
+7.57,
+47.57
+],
+"~Roche": [
+"Roche",
+"Medicines",
+"Basel, Switzerland",
+7.61,
+47.56
+],
+"~Sanofi": [
+"Sanofi",
+"Medicines",
+"Paris, France",
+2.33,
+48.86
+],
+"~GSK": [
+"GSK",
+"Medicines",
+"London, United Kingdom",
+-0.31,
+51.49
+],
+"~AstraZeneca": [
+"AstraZeneca",
+"Medicines",
+"Cambridge, United Kingdom",
+0.14,
+52.17
+],
+"~Novo Nordisk": [
+"Novo Nordisk",
+"Medicines",
+"Bagsværd, Denmark",
+12.45,
+55.76
+],
+"~Bayer": [
+"Bayer",
+"Medicines and seeds",
+"Leverkusen, Germany",
+6.99,
+51.02
+],
+"~BioNTech": [
+"BioNTech",
+"Vaccines",
+"Mainz, Germany",
+8.24,
+49.98
+],
+"~Takeda": [
+"Takeda",
+"Medicines",
+"Tokyo, Japan",
+139.77,
+35.69
+],
+"~Lonza": [
+"Lonza",
+"Drug manufacturing",
+"Basel, Switzerland",
+7.61,
+47.55
+],
+"~Samsung Biologics": [
+"Samsung Biologics",
+"Drug manufacturing",
+"Incheon, South Korea",
+126.65,
+37.39
+],
+"~WuXi": [
+"WuXi",
+"Drug manufacturing",
+"Wuxi, China",
+120.3,
+31.5
+],
+"~Catalent": [
+"Catalent",
+"Drug manufacturing",
+"Somerset, New Jersey",
+-74.55,
+40.5
+],
+"~Fujifilm": [
+"Fujifilm",
+"Drug manufacturing and imaging",
+"Tokyo, Japan",
+139.73,
+35.67
+],
+"~Medline": [
+"Medline",
+"Medical supplies",
+"Northfield, Illinois",
+-87.78,
+42.1
+],
+"~Owens & Minor": [
+"Owens & Minor",
+"Medical supplies",
+"Mechanicsville, Virginia",
+-77.37,
+37.61
+],
+"~Walgreens": [
+"Walgreens",
+"Pharmacies",
+"Deerfield, Illinois",
+-87.85,
+42.17
+],
+"~Rite Aid": [
+"Rite Aid",
+"Pharmacies",
+"Philadelphia, Pennsylvania",
+-75.17,
+39.95
+],
+"~Albertsons": [
+"Albertsons",
+"Grocery stores",
+"Boise, Idaho",
+-116.17,
+43.59
+],
+"~Ahold Delhaize": [
+"Ahold Delhaize",
+"Grocery stores",
+"Zaandam, Netherlands",
+4.81,
+52.44
+],
+"~Publix": [
+"Publix",
+"Grocery stores",
+"Lakeland, Florida",
+-82.01,
+28.03
+],
+"~Aldi": [
+"Aldi",
+"Grocery stores",
+"Essen, Germany",
+7.01,
+51.46
+],
+"~Carrefour": [
+"Carrefour",
+"Grocery stores",
+"Massy, France",
+2.27,
+48.73
+],
+"~Tesco": [
+"Tesco",
+"Grocery stores",
+"Welwyn Garden City, United Kingdom",
+-0.2,
+51.8
+],
+"~C&S Wholesale": [
+"C&S Wholesale",
+"Grocery wholesale",
+"Keene, New Hampshire",
+-72.28,
+42.93
+],
+"~UNFI": [
+"UNFI",
+"Grocery wholesale",
+"Providence, Rhode Island",
+-71.41,
+41.82
+],
+"~McLane": [
+"McLane",
+"Grocery wholesale",
+"Temple, Texas",
+-97.34,
+31.1
+],
+"~US Foods": [
+"US Foods",
+"Food service",
+"Rosemont, Illinois",
+-87.88,
+41.98
+],
+"~Performance Food Group": [
+"Performance Food Group",
+"Food service",
+"Richmond, Virginia",
+-77.5,
+37.65
+],
+"~Nestlé": [
+"Nestlé",
+"Food",
+"Vevey, Switzerland",
+6.84,
+46.46
+],
+"~Unilever": [
+"Unilever",
+"Consumer goods",
+"London, United Kingdom",
+-0.1,
+51.51
+],
+"~Coca-Cola bottlers": [
+"Coca-Cola bottlers",
+"Bottling",
+"Mexico City, Mexico",
+-99.19,
+19.36
+],
+"~Alibaba": [
+"Alibaba",
+"Online shopping and cloud",
+"Hangzhou, China",
+120.02,
+30.28
+],
+"~Tencent": [
+"Tencent",
+"Internet",
+"Shenzhen, China",
+113.93,
+22.54
+],
+"~Saudi Aramco": [
+"Saudi Aramco",
+"Oil",
+"Dhahran, Saudi Arabia",
+50.11,
+26.31
+],
+"~Shell": [
+"Shell",
+"Oil and gas",
+"London, United Kingdom",
+-0.12,
+51.5
+],
+"~BP": [
+"BP",
+"Oil and gas",
+"London, United Kingdom",
+-0.14,
+51.51
+],
+"~TotalEnergies": [
+"TotalEnergies",
+"Oil and gas",
+"Paris, France",
+2.24,
+48.89
+],
+"~Equinor": [
+"Equinor",
+"Oil and gas",
+"Stavanger, Norway",
+5.72,
+58.89
+],
+"~QatarEnergy": [
+"QatarEnergy",
+"Gas",
+"Doha, Qatar",
+51.53,
+25.32
+],
+"~PDVSA": [
+"PDVSA",
+"Oil",
+"Caracas, Venezuela",
+-66.87,
+10.5
+],
+"~Pemex": [
+"Pemex",
+"Oil",
+"Mexico City, Mexico",
+-99.18,
+19.44
+],
+"~Vestas": [
+"Vestas",
+"Wind turbines",
+"Aarhus, Denmark",
+10.2,
+56.19
+],
+"~Chinese solar makers": [
+"Chinese solar makers",
+"Solar panels",
+"Changzhou, China",
+119.95,
+31.81
+],
+"~Vale": [
+"Vale",
+"Iron ore",
+"Rio de Janeiro, Brazil",
+-43.18,
+-22.95
+],
+"~Rio Tinto": [
+"Rio Tinto",
+"Mining",
+"London, United Kingdom",
+-0.13,
+51.51
+],
+"~BHP": [
+"BHP",
+"Mining",
+"Melbourne, Australia",
+144.96,
+-37.82
+],
+"~Glencore": [
+"Glencore",
+"Mining and trading",
+"Baar, Switzerland",
+8.52,
+47.2
+],
+"~ArcelorMittal": [
+"ArcelorMittal",
+"Steel",
+"Luxembourg",
+6.12,
+49.61
+],
+"~BASF": [
+"BASF",
+"Chemicals",
+"Ludwigshafen, Germany",
+8.43,
+49.5
+],
+"~SAP": [
+"SAP",
+"Software",
+"Walldorf, Germany",
+8.64,
+49.29
+],
+"~Infosys": [
+"Infosys",
+"IT services",
+"Bengaluru, India",
+77.66,
+12.85
+],
+"~Tata": [
+"Tata",
+"IT services and industry",
+"Mumbai, India",
+72.83,
+18.93
+],
+"~Maersk": [
+"Maersk",
+"Shipping",
+"Copenhagen, Denmark",
+12.6,
+55.69
+],
+"~DHL": [
+"DHL",
+"Shipping",
+"Bonn, Germany",
+7.13,
+50.72
+],
+"~IKEA": [
+"IKEA",
+"Furniture",
+"Delft, Netherlands",
+4.36,
+52.01
+],
+"~OpenAI": [
+"OpenAI",
+"AI",
+"San Francisco, California",
+-122.41,
+37.76
+],
+"~Anthropic": [
+"Anthropic",
+"AI",
+"San Francisco, California",
+-122.4,
+37.79
+],
+"~SpaceX": [
+"SpaceX",
+"Rockets",
+"Starbase, Texas",
+-97.16,
+25.99
+],
+"~Fannie Mae and Freddie Mac": [
+"Fannie Mae and Freddie Mac",
+"Mortgages",
+"Washington, District of Columbia",
+-77.03,
+38.9
+],
+"~Department of Defense": [
+"Department of Defense",
+"US government",
+"Arlington, Virginia",
+-77.06,
+38.87
+],
+"~NASA": [
+"NASA",
+"US government",
+"Washington, District of Columbia",
+-77.02,
+38.88
+],
+"~Flex": [
+"Flex",
+"Electronics assembly",
+"Austin, Texas",
+-97.74,
+30.27
+],
+"~Benchmark Electronics": [
+"Benchmark Electronics",
+"Electronics assembly",
+"Tempe, Arizona",
+-111.93,
+33.41
+],
+"~Japanese glass makers": [
+"Japanese glass makers",
+"Glass",
+"Tokyo, Japan",
+139.77,
+35.68
+],
+"~Yazaki": [
+"Yazaki",
+"Car parts",
+"Tokyo, Japan",
+139.75,
+35.66
+],
+"~Li & Fung": [
+"Li & Fung",
+"Clothing sourcing",
+"Hong Kong",
+114.15,
+22.34
+],
+"~Shenzhou": [
+"Shenzhou",
+"Clothing factories",
+"Ningbo, China",
+121.55,
+29.87
+],
+"~Pou Chen": [
+"Pou Chen",
+"Shoe factories",
+"Taichung, Taiwan",
+120.6,
+24.17
+],
+"~Feng Tay": [
+"Feng Tay",
+"Shoe factories",
+"Douliu, Taiwan",
+120.54,
+23.71
+]
+}
+}

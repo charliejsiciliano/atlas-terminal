@@ -1,0 +1,21 @@
+name: Publish site
+on:
+  push:
+    branches: [main]
+    paths-ignore: ['README.md', 'config/**', 'cache/**']
+  workflow_dispatch:
+  workflow_call:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.d.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - run: mkdir _site && cp -r index.html css js fonts geo tex data _site/ && touch _site/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: _site }
+      - id: d
+        uses: actions/deploy-pages@v4

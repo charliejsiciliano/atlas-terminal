@@ -1,0 +1,35 @@
+name: Update data
+on:
+  schedule:
+    - cron: '23 9 * * 1' # every Monday
+  workflow_dispatch:
+    inputs:
+      args: { description: 'build_companies.py options', default: '' }
+  push:
+    branches: [main]
+    paths: ['config/run.json']
+permissions: { contents: write, pages: write, id-token: write }
+concurrency: { group: data, cancel-in-progress: false }
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - name: Refresh countries and companies
+        env: { ARGS: '${{ inputs.args }}', EVENT: '${{ github.event_name }}' }
+        run: |
+          if [ "$EVENT" = push ]; then STEPS=$(jq -r .steps config/run.json); ARGS=$(jq -r .args config/run.json); else STEPS="world companies"; fi
+          case "$STEPS" in *world*) python scripts/update_data.py 2>&1 | tee cache/world-log.txt || true;; esac
+          case "$STEPS" in *companies*) python scripts/build_companies.py $ARGS || true;; esac
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A data cache
+          git diff --cached --quiet || (git commit -qm "Refresh data" && git pull -q --rebase origin main && git push -q)
+  publish:
+    needs: refresh
+    uses: ./.github/workflows/site.yml
