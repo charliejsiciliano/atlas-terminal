@@ -18,12 +18,16 @@ export async function nature() {
 }
 const CAT = [[/armed conflict|attack/i, 'conflict'], [/disaster|accident/i, 'disaster'], [/business|econom/i, 'economy'], [/politic|election|international relation/i, 'politics']];
 const api = p => 'https://en.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&' + p;
-async function day(d, countries) {
+const kept = new Map(); // days that are over do not change much, so read them once
+async function day(d) {
+  const key = d.toISOString().slice(0, 10); if (kept.has(key)) return kept.get(key).map(e => ({ ...e })); const L = await readDay(d); if (Date.now() - d > 1.5 * 864e5 && L.length) kept.set(key, L.map(e => ({ ...e }))); return L;
+}
+async function readDay(d) {
   const page = `Portal:Current_events/${d.getUTCFullYear()}_${d.toLocaleString('en-US', { month: 'long', timeZone: 'UTC' })}_${d.getUTCDate()}`; const r = await j(api('action=parse&prop=text&page=' + encodeURIComponent(page))); if (!r.parse) return [];
   const doc = new DOMParser().parseFromString(r.parse.text, 'text/html'), out = []; let cat = null;
-  const walk = (ul, topic) => { for (const li of ul.children) { if (li.tagName !== 'LI') continue; const sub = li.querySelector(':scope > ul'); if (sub) { const c = li.cloneNode(true); c.querySelectorAll('ul').forEach(x => x.remove()); walk(sub, c.textContent.trim() || topic); continue; }
-    const ex = li.querySelector('a.external'), links = [...li.querySelectorAll('a[href^="/wiki/"]')].map(a => decodeURIComponent(a.getAttribute('href').slice(6)).split('#')[0].replace(/_/g, ' ')).filter(t => !t.includes(':')); const c = li.cloneNode(true); c.querySelectorAll('a.external,sup,style').forEach(x => x.remove()); const text = c.textContent.replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim(); if (text.length < 25) continue;
-    out.push({ cat: cat || 'other', kind: topic, t: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12), title: text, links, url: ex?.href || null, src: ex ? ex.textContent.replace(/[()]/g, '') : 'Wikipedia', size: 6, day: 1 }); } };
+  const art = a => decodeURIComponent(a.getAttribute('href').slice(6)).split('#')[0].replace(/_/g, ' '); const walk = (ul, topic, chain = [], depth = 0) => { for (const li of ul.children) { if (li.tagName !== 'LI') continue; const sub = li.querySelector(':scope > ul'); if (sub) { const c = li.cloneNode(true); c.querySelectorAll('ul').forEach(x => x.remove()); const w = [...c.querySelectorAll('a[href^="/wiki/"]')].map(a => ({ n: a.textContent.trim(), a: art(a) })).filter(x => x.n && !x.a.includes(':')); walk(sub, c.textContent.trim() || topic, [...chain, ...w.map(x => ({ ...x, d: depth }))], depth + 1); continue; }
+    const ex = li.querySelector('a.external'), links = [...li.querySelectorAll('a[href^="/wiki/"]')].map(art).filter(t => !t.includes(':')); const c = li.cloneNode(true); c.querySelectorAll('a.external,sup,style').forEach(x => x.remove()); const text = c.textContent.replace(/\s+/g, ' ').replace(/\(\s*\)/g, '').trim(); if (text.length < 25) continue;
+    out.push({ cat: cat || 'other', kind: topic, t: Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate(), 12), title: text, links, topics: chain, url: ex?.href || null, src: ex ? ex.textContent.replace(/[()]/g, '') : 'Wikipedia', size: 6, day: 1 }); } };
   for (const el of doc.querySelector('.current-events-content')?.children || []) { if (el.tagName === 'UL') { if (cat) walk(el, ''); } else { const t = el.textContent.trim(); if (t && t.length < 60) cat = CAT.find(c => c[0].test(t))?.[1] || 'other'; } }
   return out;
 }
@@ -33,5 +37,16 @@ export async function world(days, countries) {
   await Promise.all(Array.from({ length: Math.ceil(want.length / 50) }, (_, i) => j(api('action=query&redirects=1&prop=coordinates&colimit=max&coprop=type|dim&titles=' + encodeURIComponent(want.slice(i * 50, i * 50 + 50).join('|')))).then(r => { const back = {}; for (const x of [...(r.query.normalized || []), ...(r.query.redirects || [])]) (back[x.to] ||= []).push(x.from); for (const p of r.query.pages || []) { const c = p.coordinates?.[0]; if (!c) continue; const v = [c.lon, c.lat, c.type === 'country' ? 3 : /adm1st|landmark?area|waterbody/.test(c.type || '') ? 2 : 1]; const put = (n, d = 0) => { pos[n] = v; if (d < 3) (back[n] || []).forEach(m => put(m, d + 1)); }; put(p.title); } }).catch(() => { })));
   for (const e of L) { const c = e.links.map(l => pos[l]).filter(Boolean).sort((a, b) => a[2] - b[2])[0]; if (c) { e.lon = c[0]; e.lat = c[1]; e.rough = c[2] === 3; } else { const m = countries.find(k => k.n.length > 3 && e.title.includes(k.n)); if (m) { [e.lon, e.lat] = m.lab; e.rough = true; } } }
   return L;
+}
+// The biggest ongoing stories: topics that keep getting new entries, counted over a week.
+export function stories(L) {
+  const m = new Map(); for (const e of L) for (const t of e.topics || []) { if (/^(List of|Timeline of|\d{4} in )/.test(t.a)) continue; const o = m.get(t.a) || { a: t.a, n: t.n, d: 0, cat: e.cat, items: [], days: new Set() }; o.d = Math.max(o.d, t.d); o.items.push(e); o.days.add(e.t); m.set(t.a, o); }
+  const all = [...m.values()].map(o => ({ ...o, score: o.items.length + 1.5 * o.days.size })).sort((a, b) => b.score - a.score || b.d - a.d), out = [];
+  for (const o of all) { const kid = all.find(k => k.d > o.d && k.items.length >= o.items.length * .6 && k.items.every(i => o.items.includes(i))), pickd = kid || o; if (!out.some(x => x.a === pickd.a || (x.items.some(i => pickd.items.includes(i))))) out.push(pickd); if (out.length > 6) break; }
+  return out; // a broad topic gives way to the specific one that makes up most of it
+}
+export async function storyOf(a, countries) {
+  const q = j(api('action=query&redirects=1&prop=extracts|pageviews|info&inprop=url&exintro=1&explaintext=1&exsentences=4&pvipdays=30&titles=' + encodeURIComponent(a))).then(r => r.query.pages[0]).catch(() => null); const [p, L] = await Promise.all([q, world(28, countries)]);
+  const views = Object.entries(p?.pageviews || {}).filter(x => x[1] != null).map(x => [Date.parse(x[0]), x[1]]); return { text: (p?.extract || '').replace(/\s*\([^)]*(?:pronounced|romanized|lit\.)[^)]*\)/g, '').trim(), url: p?.fullurl, views, items: L.filter(e => e.topics?.some(t => t.a === a) || e.links?.includes(a)).sort((x, y) => y.t - x.t) };
 }
 export const ago = t => { const m = (Date.now() - t) / 6e4; return m < 60 ? Math.max(1, Math.round(m)) + ' min ago' : m < 1440 ? Math.round(m / 60) + ' hr ago' : Math.round(m / 1440) + (m < 2160 ? ' day ago' : ' days ago'); };

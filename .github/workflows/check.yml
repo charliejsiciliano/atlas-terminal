@@ -1,0 +1,17 @@
+name: Check live feeds
+on: { push: { branches: [check-live], paths: ['.check/run', '.check/*.py'] } }
+permissions: { contents: write }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: check-live }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q playwright && playwright install --with-deps chromium >/dev/null
+      - run: (python -m http.server 8778 >/dev/null 2>&1 &) ; sleep 1; mkdir -p .check/out; python .check/check.py 2>&1 | tee .check/out/log.txt
+      - run: |
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A .check/out; git commit -qm "check output"; git pull -q --rebase origin check-live; git push -q
