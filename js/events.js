@@ -9,7 +9,7 @@ const E = { list: [], cat: 'all', days: 2, at: 0, err: [] };
 async function fetchAll() {
   const r = await Promise.allSettled([world(E.days, DB.countries), quakes(), nature()]); E.err = r.map((x, i) => x.status === 'rejected' ? ['Wikipedia', 'USGS', 'NASA'][i] : null).filter(Boolean); E.list = r.flatMap(x => x.value || []).sort((a, b) => b.t - a.t || (b.size - a.size)); E.at = Date.now();
 }
-const pick = () => E.list.filter(e => E.cat === 'all' ? !(e.src === 'NASA EONET' && e.kind === 'Wildfire') : e.cat === E.cat);
+const news = e => !!e.day, pick = () => E.cat === 'all' ? E.list.filter(e => news(e) || (e.kind === 'Earthquake' ? e.size >= 8.4 : e.kind !== 'Wildfire')).sort((a, b) => news(b) - news(a) || b.t - a.t) : E.list.filter(e => e.cat === E.cat).sort((a, b) => news(b) - news(a) || b.t - a.t); // news first, and only big quakes in All
 function pins(c, g, P, text, dot) {
   S.hits = []; if (E.cat === 'story') return story.pins(c, g, P, text, dot); const box = {};
   for (const e of pick()) { if (e.lon == null) continue; const k = e.lon.toFixed(1) + ',' + e.lat.toFixed(1); (box[k] ||= []).push(e); }
