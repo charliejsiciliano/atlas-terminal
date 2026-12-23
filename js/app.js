@@ -1,6 +1,7 @@
 import { Globe, arc, path, xyz, wrap } from './globe.js';
 import { $, esc, load, DB, boot, decode, allLines, innerLines, outline, hit, fmt, val, series, pts, at, REGIME, RT, big } from './data.js';
 import { RAMP, CAT, catKey, bins, colorOf } from './colors.js';
+import { plan, CLIMATE } from './mix.js';
 import { PAL, line, showTip, hideTip } from './charts.js';
 import { openCompare } from './compare.js';
 import { openAbout } from './about.js';
@@ -22,7 +23,6 @@ const OV = [ // things drawn on top of the globe
   { id: 'plants', cat: 'resources', name: 'Power plants', desc: 'Plants of 200 megawatts and up, colored by fuel. Data runs to about 2021.' }, { id: 'cables', cat: 'resources', name: 'Internet cables', desc: '24 major undersea cables. Routes are simplified.' },
 ];
 const FUELC = ['#8b939c', '#e76624', '#c2443f', '#e24d8b', '#338ced', '#35c2ae', '#f2c230', '#9887ef'];
-const EDGE = ['#ffd75e', '#ff7ab8', '#8dffb8', '#ffffff', '#ff9d5c'];
 export const S = { act: [], view: { borders: 1, states: 1, labels: 1, daynight: 1, disputed: 0, autospin: 1 }, sel: null, st: null, mode: null, keep: {}, cmp: ['USA', 'CHN', 'DEU', 'IND'], hits: [] };
 export let G; let states = null, cities = null, stLoading = false, hover = null, X = {};
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), rgba = (h, a = 1) => [...rgb(h).map(v => v / 255), a];
@@ -42,20 +42,28 @@ export async function setMaps(want) { // show exactly these maps, front one firs
   if (JSON.stringify(want) === JSON.stringify(S.act.map(a => ({ id: a.id, year: a.year })))) return; S.act = want.filter((a, i) => want.findIndex(b => b.id === a.id) === i); if (S.act.length) $('#hint').style.opacity = 0; drawTray(); await refresh(); drawLegend();
 }
 function front(id) { const a = S.act.find(x => x.id === id); S.act = [a, ...S.act.filter(x => x !== a)]; drawLegend(); refresh(); drawTray(); }
+// who colors the land, and what color every other map gets (js/mix.js)
+let under = 0; // how far country names move down to clear the badges
+const sized = a => { if (a.q) return a.q; const v = Object.values(DB.latest[a.id]).map(x => Math.abs(x[0])).filter(x => x > 0).sort((p, q) => p - q), at = f => v[Math.floor(f * (v.length - 1))], hi = v.at(-1), lo = at(.02), top = at(.98), flat = meta(a.id).scale !== 'd' && at(.1) / at(.9) > .2; // rates that hardly vary are spread out so the difference shows
+  return a.q = x => { x = Math.abs(x); return flat ? 3 + 15 * Math.sqrt(Math.max(0, Math.min(1, (x - lo) / (top - lo)))) : Math.max(1.5, Math.sqrt(x / hi) * 24); }; };
+let mixKey = '', mixed = null; const mix = () => { const k = S.act.map(a => a.id).join(); if (k !== mixKey || !mixed) { mixKey = k; mixed = plan(S.act, kind, meta, groupColors); } return mixed; };
+const landed = () => { const m = mix(); return m.filled && !m.surf ? S.act.find(a => a.id === m.land) : null; }; // the statistic that colors the countries, if one does
 const dataActs = () => S.act.filter(a => kind(a.id) === 'data');
+const ptKey = {};
 async function refresh() {
-  const su = S.act.find(a => kind(a.id) === 'surf')?.id; if (su !== S.surf) { S.surf = su; if (su) { await G.loadTex('surf', `tex/${su}.jpg`).catch(() => { }); if (S.surf === su) G.surfMix = 1; } else G.surfMix = 0; }
+  const su = S.act.find(a => kind(a.id) === 'surf')?.id; if (su !== S.surf) { S.surf = su; if (su) { await G.loadTex('surf', `tex/${su}.jpg${su === 'climate' ? '?2' : ''}`).catch(() => { }); if (S.surf === su) G.surfMix = 1; } else G.surfMix = 0; }
   await Promise.all(dataActs().filter(a => a.year).map(async a => a.s = await series(a.id)));
   for (const id of ['rivers', 'plates', 'lanes', 'cables', 'plants', 'airports', 'ports', 'conflicts', 'chokepoints', 'oceans']) if (S.act.some(a => a.id === id) && !X[id]) X[id] = await load(`data/x/${id}.json`);
   const has = id => S.act.some(a => a.id === id);
-  const L = (id, f) => { if (has(id)) { if (!G.lines.has(id)) f(); } else G.removeLines(id); };
-  L('rivers', () => G.addLines('rivers', X.rivers.flatMap(r => r.slice(2)), { r: 1.0004, color: [.30, .62, 1, .9], width: 1.2 }));
-  L('plates', () => G.addLines('plates', X.plates.flatMap(r => r.slice(1)), { r: 1.0005, color: [1, .48, .26, .9], width: 1.7 }));
-  L('lanes', () => G.addLines('lanes', X.lanes.filter(r => r[0] !== 'Minor').flatMap(r => r.slice(1)), { r: 1.0004, color: [.55, .92, .88, .55], width: 1.1 }));
-  L('cables', () => G.addLines('cables', X.cables.map(c => path(c.slice(2))), { raw: 1, color: [.75, .62, 1, .95], width: 1.6, flow: 2 }));
-  const P = (id, f) => { if (has(id)) { if (!G.points.has(id)) G.addPoints(id, f()); } else G.removePoints(id); };
-  P('plants', () => X.plants.d.slice().sort((a, b) => b[4] - a[4]).map(p => [p[1], p[2], rgba(FUELC[p[3]], .82), 3 + Math.sqrt(p[4] / 1000) * 2.6]));
-  P('airports', () => X.airports.map(p => [p[1], p[2], [1, .93, .7, .95], 4.2])); P('ports', () => X.ports.map(p => [p[1], p[2], [.35, .85, .82, .95], 4.4]));
+  const M = mix(), col = (id, al) => rgba(M.color[id] || '#ffffff', al), L = (id, segs, o) => { // each line map has a dark edge under it, shown when the land is colored in
+    if (!has(id)) { G.removeLines(id); G.removeLines('x:' + id); return; }
+    if (!G.lines.has(id)) { const q = segs(); G.addLines('x:' + id, q, { ...o, flow: 0, color: [.01, .03, .06, .8], width: o.width + 2.4, z: 2.5 }); G.addLines(id, q, { ...o, z: 2.8 }); } G.lines.get(id).color = col(id, id === 'lanes' && !M.filled ? .55 : .95); G.lines.get('x:' + id).show = M.filled; G.dirty = true;
+  };
+  L('rivers', () => X.rivers.flatMap(r => r.slice(2)), { r: 1.0004, width: 1.2 }); L('plates', () => X.plates.flatMap(r => r.slice(1)), { r: 1.0005, width: 1.7 });
+  L('lanes', () => X.lanes.filter(r => r[0] !== 'Minor').flatMap(r => r.slice(1)), { r: 1.0004, width: 1.1 }); L('cables', () => X.cables.map(c => path(c.slice(2))), { raw: 1, width: 1.6, flow: 2 });
+  const P = (id, f) => { const k = (M.color[id] || '') + id; if (has(id)) { if (ptKey[id] !== k || !G.points.has(id)) { ptKey[id] = k; G.addPoints(id, f()); } } else G.removePoints(id); };
+  P('plants', () => X.plants.d.slice().sort((a, b) => b[4] - a[4]).map(p => [p[1], p[2], rgba(FUELC[p[3]], .9), 3 + Math.sqrt(p[4] / 1000) * 2.6]));
+  P('airports', () => X.airports.map(p => [p[1], p[2], col('airports', .95), 4.2])); P('ports', () => X.ports.map(p => [p[1], p[2], col('ports', .95), 4.4]));
   G.pulse = has('conflicts') || S.mode === 'events'; applyFill();
 }
 function applyView() {
@@ -66,25 +74,26 @@ function applyView() {
 const mv = (a, iso) => a.year && a.s ? at(a.s[iso], a.year) : val(a.id, iso);
 // colors for alliances that are on: each keeps its own unless it looks too much like one already showing
 const SPARE = ['#338ced', '#f2c230', '#ff7ab8', '#35c2ae', '#e76624', '#9887ef', '#8dd35f', '#ffffff'];
-function groupColors() { const out = {}, used = new Set(), data = dataActs().length; for (const a of S.act) if (kind(a.id) === 'group') { const want = data ? null : meta(a.id).color, far = x => [...used].every(u => Math.hypot(...rgb(u).map((v, i) => v - rgb(x)[i])) > (data ? 60 : 125)), c = want && far(want) ? want : (data ? [...EDGE, ...SPARE] : SPARE).find(far) || SPARE.find(x => !used.has(x)) || SPARE[0]; used.add(c); out[a.id] = c; } return out; }
-const groupColor = id => groupColors()[id];
+function groupColors() { const out = {}, used = new Set(); for (const a of S.act) if (kind(a.id) === 'group') { const want = meta(a.id).color, far = x => [...used].every(u => Math.hypot(...rgb(u).map((v, i) => v - rgb(x)[i])) > 125), c = want && far(want) ? want : SPARE.find(far) || SPARE.find(x => !used.has(x)) || SPARE[0]; used.add(c); out[a.id] = c; } return out; }
 // outlines over a data map: a country in several groups gets one line inside the other, a color for each
 let edgeKey = '';
 function drawEdges(of) {
   const key = JSON.stringify(of); if (key === edgeKey) return; edgeKey = key; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
-  const L = new Map(); for (const i in of) if (DB.shapes[i]) of[i].forEach((c, n) => { const k = `${of[i].length - 1 - n}|${c}`; if (!L.has(k)) L.set(k, []); L.get(k).push(...outline(DB.shapes[i])); });
-  for (const [k, segs] of L) { const [n, c] = k.split('|'); G.addLines('g:' + k, segs, { r: 1.0007, color: rgba(c), width: g => (1.2 + 1.85 * n) * Math.min(1, .62 + .3 / g.alt), z: 4 - n * .01 }); }
+  const L = new Map(), D = new Map(), W = n => 1.8 + 2.2 * n, k = g => Math.min(1.15, .55 + .42 / g.alt);
+  for (const i in of) if (DB.shapes[i]) { const o = outline(DB.shapes[i]), t = of[i].length - 1; if (!D.has(t)) D.set(t, []); D.get(t).push(...o); of[i].forEach((c, n) => { const q = `${t - n}|${c}`; if (!L.has(q)) L.set(q, []); L.get(q).push(...o); }); }
+  for (const [t, segs] of D) G.addLines('g:d' + t, segs, { r: 1.0007, color: [.01, .03, .06, .9], width: g => W(t) * k(g) + 2.2, z: 3.5 }); // a dark edge keeps the outline clear of whatever colors the land
+  for (const [q, segs] of L) { const [n, c] = q.split('|'); G.addLines('g:' + q, segs, { r: 1.0007, color: rgba(c), width: g => W(+n) * k(g), z: 4 - n * .01 }); }
 }
 export function applyFill() {
   G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0, edges = {};
   if (S.mode === 'stocks') { for (const [iso, c] of S.stock || []) set(iso, c, 200); on = S.stock ? 1 : 0; }
   else if (S.mode === 'events') on = 0;
   else {
-    const gs = S.act.filter(a => kind(a.id) === 'group'), f = dataActs()[0], of = {}; for (const g of gs) for (const i of meta(g.id).m) (of[i] ||= []).push(groupColor(g.id));
-    if (f) { f.b = bins(f); on = 1; edges = of; for (const c of DB.countries) { if (c.id === 'ATA') continue; const v = mv(f, c.id); set(c.id, v == null ? '#1d232b' : colorOf(f, v, f.b), v == null ? 215 : S.surf ? 150 : 243); } }
-    else if (gs.length) { on = .3; for (const i in of) of[i].slice(0, 8).forEach((c, n) => G.lut.set([...rgb(c), 185], (n * 256 + DB.by[i].k) * 4)); }
+    const M = mix(), f = landed(), of = {}; for (const g of M.groups) for (const i of meta(g.id).m) (of[i] ||= []).push(M.color[g.id]); if (M.filled) edges = of; // over a colored map, alliances are outlines
+    if (f) { f.b = bins(f); on = 1; for (const c of DB.countries) { if (c.id === 'ATA') continue; const v = mv(f, c.id); set(c.id, v == null ? '#1d232b' : colorOf(f, v, f.b), v == null ? 215 : 243); } }
+    else if (!M.filled && M.groups.length) { on = .3; for (const i in of) of[i].slice(0, 8).forEach((c, n) => G.lut.set([...rgb(c), 185], (n * 256 + DB.by[i].k) * 4)); }
   }
-  drawEdges(edges);
+  drawEdges(edges); G.rim = !S.mode && (mix().filled || mix().groups.length) ? 1 : 0;
   G.fillOn = on; G.setLut(); syncWeb();
 }
 
@@ -110,21 +119,23 @@ async function playYears(id) {
   try { a.s = await series(id); } catch { return stopYears(); } if (S.play !== P) return; const lo = Math.max(m.y0, m.y1 - 45), ms = Math.max(170, Math.min(520, 9000 / (m.y1 - lo))); if (!a.year) a.year = lo; showYear(a);
   const step = () => { if (S.play !== P) return; if (S.mode || !S.act.includes(a)) return stopYears(); const y = a.year + 1; a.year = y >= m.y1 ? null : y; showYear(a); if (!(y % 10)) say('tick'); if (!a.year) return stopYears(); P.t = setTimeout(step, ms); }; P.t = setTimeout(step, ms * 1.6);
 }
+const LINES = ['rivers', 'plates', 'lanes', 'cables'];
 function drawLegend() { sync();
-  const el = $('#legend'), ds = dataActs(); if (S.mode) { el.innerHTML = ''; return; }
-  const gc = groupColors(); el.innerHTML = [...ds, ...S.act.filter(a => kind(a.id) !== 'data')].map(a => {
-    const m = meta(a.id), k = kind(a.id), hd = `<div class="hd">${k === 'group' ? `<i style="background:${gc[a.id]}"></i>` : ''}<span>${esc(m.name)}</span><button class="x" data-rm="${a.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`; let b = '';
+  const el = $('#legend'), M = mix(); if (S.mode) { el.innerHTML = ''; return; }
+  const mark = (id, k) => { const c = M.color[id]; return !c ? '' : `<i class="${k === 'group' ? (M.filled ? 'ol' : '') : k === 'data' ? 'bub' : LINES.includes(id) ? 'ln' : 'dt'}" style="--c:${c}"></i>`; }; // the key wears the same shape as the map
+  el.classList.toggle('many', S.act.length > 2); el.innerHTML = [...S.act].sort((a, b) => (b.id === M.land) - (a.id === M.land)).map(a => {
+    const m = meta(a.id), k = kind(a.id), hd = `<div class="hd">${a.id === M.land ? '' : mark(a.id, k)}<span>${esc(m.name)}</span><button class="x" data-rm="${a.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`; let b = '';
     if (k === 'data') {
-      const first = ds[0] === a, j = ds.indexOf(a);
-      if (first && CAT[a.id]) { const used = new Set(DB.countries.map(c => mv(a, c.id)).filter(v => v != null).map(v => catKey(a.id, v))); b = `<div class="keys one">${CAT[a.id].map((c, i) => used.has(i) ? `<span><i style="background:${c[1]}"></i>${c[0]}</span>` : '').join('')}</div>`; }
+      const first = M.land === a.id;
+      if (CAT[a.id]) { const used = new Set(DB.countries.map(c => mv(a, c.id)).filter(v => v != null).map(v => catKey(a.id, v))); b = `<div class="keys one ${first ? '' : 'bdg'}">${CAT[a.id].map((c, i) => used.has(i) ? `<span><i style="background:${c[1]}"></i>${c[0]}</span>` : '').join('')}</div>`; }
       else if (first) { const q = a.b = bins(a), n = q.cut.length + 1; b = `<div class="ramp">${Array.from({ length: n }, (_, i) => `<i style="background:${q.ramp[n >= 7 ? i : Math.round(i / (n - 1) * 6)]}" title="${i ? fmt(q.cut[i - 1], m.unit, 1) : 'Lowest'} to ${i < n - 1 ? fmt(q.cut[i], m.unit, 1) : 'highest'}"></i>`).join('')}</div><div class="ends"><span>${fmt(q.v[0], m.unit, 1)}</span><span>${m.scale === 'd' ? '0' : fmt(q.cut[Math.floor(q.cut.length / 2)], m.unit, 1)}</span><span>${fmt(q.v.at(-1), m.unit, 1)}</span></div>`; }
-      else b = CAT[a.id] ? `` : `<div class="keys one"><span><i style="border-radius:50%;background:${PAL[j]}"></i>Bigger is higher</span></div>`;
+      else b = `<p>Bigger is higher${m.scale === 'd' ? ', hollow is below zero' : ''}</p>`;
       if (S.sel) { const v = mv(a, S.sel); b += `<p class="sel">${esc(nm(S.sel))}: ${fmt(v, m.unit)}</p>`; }
-      if (!first) b += `<button class="sw" data-fr="${a.id}">Color by this</button>`;
+      if (!first && !M.surf) b += `<button class="sw" data-fr="${a.id}">Color by this</button>`;
       if (m.y1 - m.y0 > 4) { const lo = Math.max(m.y0, m.y1 - 45); b += `<div class="yr"><button data-yp="${a.id}" aria-label="Play ${esc(m.name)} through the years">${ICON(S.play?.id === a.id)}</button><input type="range" style="--f:${((a.year || m.y1) - lo) / (m.y1 - lo) * 100}%" data-y="${a.id}" min="${lo}" max="${m.y1}" value="${a.year || m.y1}" aria-label="Year for ${esc(m.name)}"><span>${a.year || 'Latest'}</span></div>`; }
     } else if (k === 'group') { const sh = (id) => { let t = 0, s = 0; for (const c of DB.countries) { const v = val(id, c.id) || 0; t += v; if (m.m.includes(c.id)) s += v; } return Math.round(s / t * 100); }; b = `<p>${m.m.length} members, ${sh('gdp')}% of world GDP</p>`; }
     else if (a.id === 'plants') b = `<div class="keys">${['Coal', 'Gas', 'Oil', 'Nuclear', 'Hydro', 'Wind', 'Solar', 'Other'].map((f, i) => `<span><i style="border-radius:50%;background:${FUELC[i]}"></i>${f}</span>`).join('')}</div>`;
-    else if (a.id === 'climate') b = `<div class="keys">${[['Tropical', '#388ad6'], ['Desert', '#d64830'], ['Semi-dry', '#ecaa46'], ['Mild', '#6eba54'], ['Dry summer', '#dcd642'], ['Cold winter', '#34a0b0'], ['Tundra', '#a6b0b8'], ['Ice', '#e2e8ee']].map(c => `<span><i style="background:${c[1]}"></i>${c[0]}</span>`).join('')}</div>`;
+    else if (a.id === 'climate') b = `<div class="keys">${CLIMATE.map(c => `<span><i style="background:${c[1]}"></i>${c[0]}</span>`).join('')}</div>`;
     else if (a.id === 'terrain') b = '<div class="ramp"><i style="background:#3a6842"></i><i style="background:#74864e"></i><i style="background:#aa9860"></i><i style="background:#a4784e"></i><i style="background:#8a624e"></i><i style="background:#fafafa"></i></div><div class="ends"><span>Low</span><span>High</span></div>';
     else if (a.id === 'greenery') b = '<div class="ramp"><i style="background:#968468"></i><i style="background:#807c48"></i><i style="background:#6c983e"></i><i style="background:#389636"></i><i style="background:#187a30"></i></div><div class="ends"><span>Bare</span><span>Dense</span></div>';
     else b = a.id === 'conflicts' ? '<p>Bigger is deadlier</p>' : a.id === 'chokepoints' ? '<p>Million barrels a day</p>' : '';
@@ -137,21 +148,27 @@ const box = []; const free = (x, y, w, h) => { for (const b of box) if (x < b[2]
 function text(c, t, x, y, o = {}) { c.font = o.font || '500 13px Barlow'; const w = o.w || c.measureText(t).width, h = o.h || 15; const ax = o.left ? x : x - w / 2; if (ax < -40 || ax > G.w || y < 62 || y > G.h) return false; if (!o.force && !free(ax - 3, y - h / 2 - 1, w + 6, h + 2)) return false; if (o.force) box.push([ax - 3, y - h / 2, ax + w + 3, y + h / 2]); c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = o.halo || 'rgba(3,7,12,.78)'; c.lineJoin = 'round'; c.strokeText(t, ax, y); c.fillStyle = o.color || '#dfe7ee'; c.fillText(t, ax, y); return w; }
 const dotc = (c, x, y, r, f, s) => { c.beginPath(); c.arc(x, y, r, 0, 7); if (f) { c.fillStyle = f; c.fill(); } if (s) { c.strokeStyle = s; c.stroke(); } };
 function paint(c, g) {
-  box.length = 0; S.hits = []; const ppd = g.ppd, has = id => S.act.some(a => a.id === id), P = (lon, lat) => { const q = xyz(lon, lat); return g.seen(q) ? g.project(q) : null; };
+  box.length = 0; S.hits = []; under = 0; const ppd = g.ppd, has = id => S.act.some(a => a.id === id), P = (lon, lat) => { const q = xyz(lon, lat); return g.seen(q) ? g.project(q) : null; };
   if (S.mode) { S.pins?.(c, g, P, text, dotc); }
   else {
-    const ds = dataActs().slice(1).filter(a => !CAT[a.id]); ds.forEach((a, j) => { const mx = a.mx ||= Math.max(...Object.values(DB.latest[a.id]).map(v => Math.abs(v[0]))), col = PAL[(j + 1) % 8], k = Math.min(1.5, .8 + ppd / 60); for (const t of DB.countries) { const v = mv(a, t.id); if (!v) continue; const p = P(...t.lab); if (!p) continue; const r = Math.max(1.5, Math.sqrt(Math.abs(v) / mx) * 24 * k), x = p[0] + (j - (ds.length - 1) / 2) * 16 * k; c.globalAlpha = .72; c.lineWidth = 1.5; dotc(c, x, p[1], r, v > 0 ? col : null, v > 0 ? 'rgba(5,8,12,.8)' : col); c.globalAlpha = 1; S.hits.push({ x, y: p[1], r, h: `<b>${esc(t.n)}</b><div>${esc(meta(a.id).name)} <em>${fmt(v, meta(a.id).unit)}</em></div>`, go: () => openCountry(t.id) }); } });
-    if (has('conflicts') && X.conflicts) for (const w of X.conflicts.war) { const p = P(w[1], w[2]); if (!p) continue; const r = 4 + Math.sqrt(w[3] / 53367) * 24 * Math.min(1.5, .75 + ppd / 40), ph = (g.time * .5 + w[1] * .01) % 1; c.lineWidth = 1.5; c.globalAlpha = (1 - ph) * .8; dotc(c, p[0], p[1], r + ph * 13, null, '#ff6a5c'); c.globalAlpha = .5; dotc(c, p[0], p[1], r, '#e23b30'); c.globalAlpha = 1; dotc(c, p[0], p[1], 2.6, '#ffd9d4'); if (ppd > 13) text(c, w[0], p[0], p[1] + r + 11, { font: '600 13px Barlow', color: '#ffd9d4' }); S.hits.push({ x: p[0], y: p[1], r: r + 4, h: `<b>${esc(w[0])}</b><div>Killed in ${X.conflicts.year || 2026} <em>${w[3].toLocaleString()}</em></div><small>${esc(w[5])}. ${w[4] ? `Fighting dates back to ${w[4]}.` : ''} Counts through ${X.conflicts.asof}, via Wikipedia.</small>` }); }
-    if (has('chokepoints') && X.chokepoints) for (const w of X.chokepoints) { const p = P(w[1], w[2]); if (!p) continue; c.lineWidth = 3; const q = w[4] || w[3], r = 5 + Math.sqrt(q) * 2.6; c.globalAlpha = .3; dotc(c, p[0], p[1], r, '#ffab3d'); c.globalAlpha = 1; c.lineWidth = 2; dotc(c, p[0], p[1], r, null, '#ffab3d'); if (ppd > 9) text(c, `${w[0]}, ${q}M`, p[0], p[1] + r + 11, { font: '600 13px Barlow', color: '#ffdca8' }); S.hits.push({ x: p[0], y: p[1], r: r + 4, h: `<b>${esc(w[0])}</b><div>Early 2025 <em>${w[3]}M barrels a day</em></div>${w[4] ? `<div>Spring 2026 <em>${w[4]}M barrels a day</em></div>` : ''}<small>US Energy Information Administration</small>` }); }
+    const M = mix(), big = M.marks.filter(a => !CAT[a.id]), tag = M.marks.filter(a => CAT[a.id]), k = Math.min(1.5, .8 + ppd / 60); under = tag.length ? 17 : 0;
+    big.forEach((a, j) => { // circles sized by value
+      const Q = sized(a), m = meta(a.id), col = M.color[a.id]; for (const t of DB.countries) { const v = mv(a, t.id); if (!v) continue; const p = P(...t.lab); if (!p) continue; const r = Q(v) * k, x = p[0] + (j - (big.length - 1) / 2) * 16 * k; c.globalAlpha = .82; c.lineWidth = 2.6; dotc(c, x, p[1], r + (v > 0 ? 0 : .8), v > 0 ? col : null, 'rgba(3,7,12,.9)'); if (v < 0) { c.lineWidth = 1.6; dotc(c, x, p[1], r, null, col); } c.globalAlpha = 1; S.hits.push({ x, y: p[1], r, h: `<b>${esc(t.n)}</b><div>${esc(m.name)} <em>${fmt(v, m.unit)}</em></div>`, go: () => openCountry(t.id) }); }
+    });
+    tag.forEach((a, j) => { // a badge in each country, in the color of its group
+      const m = meta(a.id), z = Math.max(4, Math.min(7, 3 + ppd / 7)); for (const t of DB.countries) { if (t.ext * ppd < z * 2.6) continue; const v = mv(a, t.id); if (v == null || t.id === 'ATA') continue; const p = P(...t.lab); if (!p) continue; const x = p[0] + (j - (tag.length - 1) / 2) * (z * 2 + 5); c.fillStyle = 'rgba(3,7,12,.9)'; c.fillRect(x - z - 2.6, p[1] - z - 2.6, z * 2 + 5.2, z * 2 + 5.2); c.fillStyle = '#fff'; c.fillRect(x - z - 1.5, p[1] - z - 1.5, z * 2 + 3, z * 2 + 3); c.fillStyle = CAT[a.id][catKey(a.id, v)][1]; c.fillRect(x - z, p[1] - z, z * 2, z * 2); S.hits.push({ x, y: p[1], r: z + 2, h: `<b>${esc(t.n)}</b><div>${esc(m.name)} <em>${esc(CAT[a.id][catKey(a.id, v)][0])}</em></div>`, go: () => openCountry(t.id) }); }
+    });
+    if (has('conflicts') && X.conflicts) for (const w of X.conflicts.war) { const p = P(w[1], w[2]); if (!p) continue; const r = 4 + Math.sqrt(w[3] / 53367) * 24 * Math.min(1.5, .75 + ppd / 40), ph = (g.time * .5 + w[1] * .01) % 1; c.lineWidth = 1.5; const cc = M.color.conflicts; c.globalAlpha = (1 - ph) * .8; dotc(c, p[0], p[1], r + ph * 13, null, cc); if (M.filled) { c.globalAlpha = .75; dotc(c, p[0], p[1], r + 1.5, null, '#03070c'); } c.globalAlpha = M.filled ? .78 : .5; dotc(c, p[0], p[1], r, cc); c.globalAlpha = 1; dotc(c, p[0], p[1], 2.6, '#ffd9d4'); if (ppd > 13) text(c, w[0], p[0], p[1] + r + 11, { font: '600 13px Barlow', color: '#ffd9d4' }); S.hits.push({ x: p[0], y: p[1], r: r + 4, h: `<b>${esc(w[0])}</b><div>Killed in ${X.conflicts.year || 2026} <em>${w[3].toLocaleString()}</em></div><small>${esc(w[5])}. ${w[4] ? `Fighting dates back to ${w[4]}.` : ''} Counts through ${X.conflicts.asof}, via Wikipedia.</small>` }); }
+    if (has('chokepoints') && X.chokepoints) for (const w of X.chokepoints) { const p = P(w[1], w[2]); if (!p) continue; c.lineWidth = 3; const q = w[4] || w[3], r = 5 + Math.sqrt(q) * 2.6; const cc = M.color.chokepoints; if (M.filled) { c.lineWidth = 5; dotc(c, p[0], p[1], r, null, 'rgba(3,7,12,.85)'); } c.globalAlpha = .3; dotc(c, p[0], p[1], r, cc); c.globalAlpha = 1; c.lineWidth = 2; dotc(c, p[0], p[1], r, null, cc); if (ppd > 9) text(c, `${w[0]}, ${q}M`, p[0], p[1] + r + 11, { font: '600 13px Barlow', color: '#ffdca8' }); S.hits.push({ x: p[0], y: p[1], r: r + 4, h: `<b>${esc(w[0])}</b><div>Early 2025 <em>${w[3]}M barrels a day</em></div>${w[4] ? `<div>Spring 2026 <em>${w[4]}M barrels a day</em></div>` : ''}<small>US Energy Information Administration</small>` }); }
     if (has('cables') && ppd > 12) for (const w of X.cables || []) { const m = w[2 + Math.floor((w.length - 2) / 2)], p = P(...m); if (p) text(c, w[0], p[0], p[1] - 9, { font: '500 12px Barlow', color: '#d9ccff' }); }
   }
   if (has('oceans') && X.oceans) for (const o of X.oceans) { if (o[3] > (ppd < 11 ? 0 : ppd < 20 ? 1 : ppd < 45 ? 3 : 9)) continue; const p = P(o[1], o[2]); if (p) text(c, o[0], p[0], p[1], { font: `italic ${o[3] ? 15 : 19}px Newsreader`, color: '#a9d2f5', h: 20, halo: 'rgba(4,14,30,.5)' }); }
-  if (S.sel && !S.mode) { const t = DB.by[S.sel], p = P(...t.lab); if (p && !S.st) text(c, t.n, p[0], p[1], { font: '600 16px Barlow', color: '#fff', force: 1 }); }
+  if (S.sel && !S.mode) { const t = DB.by[S.sel], p = P(...t.lab); if (p && !S.st) text(c, t.n, p[0], p[1] + under, { font: '600 16px Barlow', color: '#fff', force: 1 }); }
   if (!S.view.labels) return;
   const inb = p => p && p[0] > -60 && p[0] < g.w + 60 && p[1] > -10 && p[1] < g.h + 10;
   if (ppd > 26 && cities) { const lim = Math.min(10, Math.log2(ppd / 26) * 2.6); let n = 0; for (const t of cities) { if (t[6] > lim + (t[5] === 2 ? 4 : 0)) { if (t[6] > lim + 4) break; continue; } const p = P(t[1], t[2]); if (!inb(p)) continue; const big = t[4] > 3e6 || t[5] === 2; const f = `${big ? 600 : 500} ${big ? 14 : 13}px Barlow`; if (text(c, t[0], p[0] + 8, p[1], { left: 1, font: f, color: t[5] === 2 ? '#fff' : '#cfdae4' })) { c.lineWidth = 1.5; dotc(c, p[0], p[1], t[5] === 2 ? 3.4 : 2.4, '#fff', 'rgba(0,0,0,.7)'); S.hits.push({ x: p[0] + 4, y: p[1], r: 9, city: t, quiet: 1 }); if (++n > 90) break; } } }
   if (ppd > 34 && states && S.view.states && g.alt < 1.3) for (const s of states.feats) { const q = s.p, e = Math.sqrt(q.a) / 111 * ppd; if (e < 46 || !q.n) continue; const p = P(q.lo, q.la); if (!inb(p)) continue; c.font = '500 13px Barlow'; if (c.measureText(q.n).width < e * 1.25) text(c, q.n, p[0], p[1], { font: '500 13px "Barlow Semi Condensed"', color: s === S.st ? '#fff' : 'rgba(178,203,226,.9)' }); }
-  if (ppd > 10.5) for (const t of DB.countries) { if (t.id === S.sel) continue; const e = t.ext * ppd; if (e < 34 || (t.lr > 4 && e < 70)) continue; const p = P(...t.lab); if (!inb(p)) continue; const z = Math.max(12.5, Math.min(17, 11 + e / 90)); c.font = `600 ${z}px Barlow`; if (c.measureText(t.n).width < e * 1.15) text(c, t.n, p[0], p[1], { font: c.font, color: '#eef4f9' }); }
+  if (ppd > 10.5) for (const t of DB.countries) { if (t.id === S.sel) continue; const e = t.ext * ppd; if (e < 34 || (t.lr > 4 && e < 70)) continue; const p = P(...t.lab); if (!inb(p)) continue; const z = Math.max(12.5, Math.min(17, 11 + e / 90)); c.font = `600 ${z}px Barlow`; if (c.measureText(t.n).width < e * 1.15) text(c, t.n, p[0], p[1] + under, { font: c.font, color: '#eef4f9' }); }
 }
 async function onMove() {
   if (G.alt < 1.5 && !cities) { cities = []; cities = (await load('data/x/cities.json')).sort((a, b) => a[6] - b[6] || b[4] - a[4]); G.dirty = true; }

@@ -106,10 +106,10 @@ precision highp float; in float t,e,k,al,ax; flat in float len; out vec4 o; unif
 void main(){ if(k<.5) discard; float r=cap>0.?length(vec2(max(max(-ax,ax-len),0.),e)):abs(e); float a=clamp(width*.5+.5-r*.5,0.,1.); vec3 c=color.rgb; if(flow>0.){ float p=fract(t*flow-time); float h=smoothstep(.55,1.,p); a*=.28+.95*h; c=mix(c,vec3(1.),h*.45);} c=mix(c,vec3(1.),clamp((al-1.)*.55,0.,.8)); a=min(a*al,1.); o=vec4(c*a*color.a,a*color.a); }`;
 
 const PT_VS = `#version 300 es
-precision highp float; in vec3 a; in vec4 c; in float s; out vec4 vc; uniform float scale;${PROJ}
-void main(){ vec4 P=proj(a); gl_Position=P; vc=c; gl_PointSize=s*scale; if(vis(a)<.5) gl_Position=vec4(2.,2.,2.,1.); }`;
+precision highp float; in vec3 a; in vec4 c; in float s; out vec4 vc; uniform float scale,rim;${PROJ}
+void main(){ vec4 P=proj(a); gl_Position=P; vc=c; gl_PointSize=(s+rim*2.6)*scale; if(vis(a)<.5) gl_Position=vec4(2.,2.,2.,1.); }`;
 const PT_FS = `#version 300 es
-precision highp float; in vec4 vc; out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=(1.-smoothstep(.72,1.,r))*vc.a; o=vec4(vc.rgb*a,a); }`;
+precision highp float; in vec4 vc; out vec4 o; uniform float rim; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=(1.-smoothstep(.76,1.,r))*mix(vc.a,1.,rim*.6); vec3 c=mix(vc.rgb,vec3(.01,.03,.06),rim*smoothstep(.5,.64,r)); o=vec4(c*a,a); }`;
 
 export class Globe {
   constructor(glCanvas, overlay) {
@@ -237,7 +237,7 @@ export class Globe {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.pl.p); this.cam(this.pl.u); const s = this.dpr * this.quality;
     for (const l of [...this.lines.values()].sort((a, b) => a.z - b.z)) { if (!l.show || !l.n) continue; const c = typeof l.color === 'function' ? l.color(this) : l.color; if (c[3] <= 0) continue; gl.uniform4fv(this.pl.u.color, c); gl.uniform1f(this.pl.u.width, (typeof l.width === 'function' ? l.width(this) : l.width) * s); gl.uniform1f(this.pl.u.flow, l.flow); gl.uniform1f(this.pl.u.cap, !l.flow && c[3] > .7 ? 1 : 0); gl.uniform1f(this.pl.u.year, l.year ? l.year() : 0); gl.uniform1f(this.pl.u.time, (this.time * .45) % 1); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
-    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.points.size) { gl.useProgram(this.pp.p); this.cam(this.pp.u); gl.uniform1f(this.pp.u.scale, s * Math.max(.75, Math.min(2.1, Math.pow(this.ppd / 8, .32)))); for (const p of this.points.values()) { gl.bindVertexArray(p.vao); gl.drawArrays(gl.POINTS, 0, p.n); } }
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.points.size) { gl.useProgram(this.pp.p); this.cam(this.pp.u); gl.uniform1f(this.pp.u.scale, s * Math.max(.75, Math.min(2.1, Math.pow(this.ppd / 8, .32)))); gl.uniform1f(this.pp.u.rim, this.rim || 0); for (const p of this.points.values()) { gl.bindVertexArray(p.vao); gl.drawArrays(gl.POINTS, 0, p.n); } }
     gl.bindVertexArray(null);
   }
   paint() { const c = this.c2; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.w, this.h); for (const p of this.painters) p(c, this); }
