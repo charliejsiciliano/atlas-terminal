@@ -24,13 +24,13 @@ const ready = () => vol ? Promise.all(NAMES.map(async n => {
 function play(k) { const q = clips[k], x = q.a[q.i ^= 1]; if (!x.src || !vol) return; try { x.currentTime = 0; } catch { } hush(x); }
 
 // ---- hum: two players, so a new loudness takes over at the same spot without a gap
-export const hums = [mk(), mk()]; hums.forEach(x => x.loop = true); let cur = 0, hkey = '';
+export const hums = [mk(), mk()]; hums.forEach(x => x.loop = true); let cur = 0, hkey = '', spot = 0;
 async function humming() {
   if (!hv || !used || document.hidden) { hums.forEach(x => x.pause()); if (!hv) hkey = ''; return; }
   const key = `hum/${kind}|${hv}`; if (key === hkey) { if (hums[cur].paused) hush(hums[cur]); return; } const same = hkey.split('|')[0] === `hum/${kind}`; hkey = key;
   try {
-    const u = await clip(`hum/${kind}`, hv); if (hkey !== key) return URL.revokeObjectURL(u); const old = hums[cur], x = hums[cur ^= 1]; x.pause(); swap(x, u);
-    if (same) x.addEventListener('loadedmetadata', () => { try { x.currentTime = old.currentTime; } catch { } }, { once: true });
+    const u = await clip(`hum/${kind}`, hv); if (hkey !== key) return URL.revokeObjectURL(u); const old = hums[cur], x = hums[cur ^= 1]; spot = same ? old.currentTime || spot : 0; x.pause(); swap(x, u);
+    x.onloadedmetadata = () => { if (spot) try { x.currentTime = spot; } catch { } };
     await hush(x); if (hums[cur] === x) old.pause(); if (hkey !== key || document.hidden) humming();
   } catch { if (hkey === key) hkey = ''; }
 }
