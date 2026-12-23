@@ -1,37 +1,55 @@
 // Interface sounds: short clips from snd/ in normal audio players, which every browser plays reliably after a click.
 // Buttons and the background hum each have their own volume, both 0 to start. A pack has its own five button sounds; news, web and fly are shared.
-export const PACKS = [['space', 'Space'], ['glass', 'Glass'], ['keys', 'Keyboard'], ['hollow', 'Hollow']], HUMS = [['void', 'Void'], ['wind', 'Wind'], ['orbit', 'Orbit'], ['signal', 'Signal']];
+export const PACKS = [['space', 'Space'], ['glass', 'Glass'], ['keys', 'Keyboard'], ['sonar', 'Sonar']], HUMS = [['void', 'Void'], ['wind', 'Wind'], ['orbit', 'Orbit'], ['signal', 'Signal']];
 const BTN = ['tick', 'off', 'on', 'close', 'open'], NAMES = [...BTN, 'news', 'web', 'fly']; // later ones win when two happen at once
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
-let vol = Math.max(0, Math.min(100, +get('atlas-vol') || 0)), pack = PACKS.some(p => p[0] === get('atlas-pack')) ? get('atlas-pack') : 'space', hv = Math.max(0, Math.min(100, +(get('atlas-humvol') ?? (get('atlas-amb') === '1' ? vol : 0)) || 0)), kind = HUMS.some(h => h[0] === get('atlas-hum')) ? get('atlas-hum') : 'void', used = false, next = null, lastFly = 0, timer = 0, ht = 0;
-const gain = v => (v / 100) ** 1.5, src = n => `snd/${n === 'hum' ? 'hum/' + kind : (BTN.includes(n) ? pack + '/' : '') + n}.wav?4`;
-const mk = () => { const x = new Audio(); x.preload = 'none'; return x; };
-export const clips = Object.fromEntries(NAMES.map(n => [n, { i: 0, a: [mk(), mk()] }])); const hum = mk(); hum.loop = true;
-// iPhones ignore a page's volume setting, so there the clip itself is made quieter instead
-const fixed = (() => { const x = mk(); x.volume = .5; return x.volume !== .5; })(), raw = new Map(), made = new Map();
-async function quiet(url, g) {
-  if (!raw.has(url)) raw.set(url, fetch(url).then(r => { if (!r.ok) throw Error(url); return r.arrayBuffer(); }).catch(e => { raw.delete(url); throw e; }));
-  const b = (await raw.get(url)).slice(0), d = new Int16Array(b, 44); for (let i = 0; i < d.length; i++) d[i] *= g; return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
+const pct = v => Math.max(0, Math.min(100, Math.round(v) || 0)), one = (list, k) => list.some(p => p[0] === get(k)) ? get(k) : list[0][0];
+let vol = pct(get('atlas-vol')), pack = one(PACKS, 'atlas-pack'), hv = pct(get('atlas-humvol')), kind = one(HUMS, 'atlas-hum'), used = false, next = null, lastFly = 0, vt = 0, ht = 0;
+const mk = () => { const x = new Audio(); x.preload = 'auto'; return x; }, hush = x => x.play().catch(() => { });
+
+// Loudness is written into the sound itself. iPhones ignore a page's volume setting (and hide that they do), so the players always run at full volume.
+const raw = new Map(), gain = v => (v / 100) ** 1.4;
+async function clip(name, v) {
+  const url = `snd/${name}.wav?5`; if (!raw.has(url)) raw.set(url, fetch(url).then(r => { if (!r.ok) throw Error(url); return r.arrayBuffer(); }).catch(e => { raw.delete(url); throw e; }));
+  const b = (await raw.get(url)).slice(0), d = new Int16Array(b, 44), g = gain(v); for (let i = 0; i < d.length; i++) d[i] = d[i] * g; return URL.createObjectURL(new Blob([b], { type: 'audio/wav' }));
 }
-async function aim(n, xs) { // point a clip's players at the right file and loudness
-  const url = src(n), g = gain(n === 'hum' ? hv : vol), key = url + (fixed ? g : ''); if (xs[0].key !== key) {
-    xs.forEach(x => x.key = key); let u = url; if (fixed) { u = await quiet(url, g).catch(() => url); if (xs[0].key !== key) return; const old = made.get(n); made.set(n, u); if (old?.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 4000); }
-    xs.forEach(x => { const on = !x.paused && x.loop; x.src = u; x.preload = 'auto'; x.load(); if (on) x.play().catch(() => { }); });
-  } if (!fixed) xs.forEach(x => x.volume = g);
+const swap = (x, u) => { const old = x.src; x.src = u; x.load(); if (old.startsWith('blob:')) setTimeout(() => URL.revokeObjectURL(old), 3000); };
+
+// ---- buttons: two players per sound, so quick clicks can overlap
+export const clips = Object.fromEntries(NAMES.map(n => [n, { i: 0, key: '', a: [mk(), mk()] }]));
+const ready = () => vol ? Promise.all(NAMES.map(async n => {
+  const q = clips[n], file = BTN.includes(n) ? `${pack}/${n}` : n, key = file + vol; if (q.key === key) return; q.key = key;
+  try { const u = await Promise.all(q.a.map(() => clip(file, vol))); if (q.key === key) q.a.forEach((x, i) => swap(x, u[i])); } catch { if (q.key === key) q.key = ''; }
+})) : Promise.resolve();
+function play(k) { const q = clips[k], x = q.a[q.i ^= 1]; if (!x.src || !vol) return; try { x.currentTime = 0; } catch { } hush(x); }
+
+// ---- hum: two players, so a new loudness takes over at the same spot without a gap
+export const hums = [mk(), mk()]; hums.forEach(x => x.loop = true); let cur = 0, hkey = '';
+async function humming() {
+  if (!hv || !used || document.hidden) { hums.forEach(x => x.pause()); if (!hv) hkey = ''; return; }
+  const key = `hum/${kind}|${hv}`; if (key === hkey) { if (hums[cur].paused) hush(hums[cur]); return; } const same = hkey.split('|')[0] === `hum/${kind}`; hkey = key;
+  try {
+    const u = await clip(`hum/${kind}`, hv); if (hkey !== key) return URL.revokeObjectURL(u); const old = hums[cur], x = hums[cur ^= 1]; x.pause(); swap(x, u);
+    if (same) x.addEventListener('loadedmetadata', () => { try { x.currentTime = old.currentTime; } catch { } }, { once: true });
+    await hush(x); if (hums[cur] === x) old.pause(); if (hkey !== key || document.hidden) humming();
+  } catch { if (hkey === key) hkey = ''; }
 }
-const ready = () => vol ? Promise.all(NAMES.map(n => aim(n, clips[n].a))) : Promise.resolve();
-const humming = () => { if (hv && used && !document.hidden) aim('hum', [hum]).then(() => hv && hum.paused && !document.hidden && hum.play().catch(() => { })); else hum.pause(); };
-function play(k) { const q = clips[k], x = q.a[q.i ^= 1]; if (!x.src) return; try { x.currentTime = 0; } catch { } x.play().catch(() => { }); }
+
 const seen = new Set();
-function touch(e) { if (!seen.has(e.type)) { seen.add(e.type); for (const k in clips) clips[k].a.forEach(x => x.load()); if (hum.paused) hum.load(); } if (!used) { used = true; ready(); } if (hv && hum.paused) humming(); } // a click gives the players permission for the rest of the visit
+function touch(e) { // the first clicks give every player permission for the rest of the visit
+  if (!seen.has(e.type)) { seen.add(e.type); for (const x of [...Object.values(clips).flatMap(q => q.a), ...hums]) if (x.paused) x.load(); }
+  if (!used) { used = true; ready(); } if (hv && hums[cur].paused) humming();
+}
 for (const e of ['mousedown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, touch, { capture: true, passive: true });
 export function say(k) { if (!vol || !used) return; if (next) { if (NAMES.indexOf(k) > NAMES.indexOf(next)) next = k; return; } next = k; setTimeout(() => { const q = next; next = null; if (vol) play(q); }, 0); }
 export function whoosh(ms) { const n = performance.now(); if (!vol || !used || ms < 700 || n - lastFly < 350) return; lastFly = n; play('fly'); }
 export const volume = () => vol, packOn = () => pack, humVolume = () => hv, humOn = () => kind;
-export function setVolume(v, done) { // done: the slider was let go, so play a sample at the new loudness
-  vol = Math.max(0, Math.min(100, Math.round(v))); keep('atlas-vol', vol); if (!fixed && vol) ready(); clearTimeout(timer); if (done) ready().then(() => { if (vol) play('on'); }); else if (fixed) timer = setTimeout(ready, 120);
+let heard = 0; // while the slider moves, a click now and then lets you hear the level
+export function setVolume(v, done) {
+  vol = pct(v); keep('atlas-vol', vol); clearTimeout(vt); if (!vol) return;
+  const go = () => { heard = performance.now(); ready().then(() => play('on')); }; if (done) go(); else vt = setTimeout(go, Math.max(60, 320 - (performance.now() - heard)));
 }
-export function setPack(p) { pack = p; keep('atlas-pack', p); if (!vol) return setVolume(50, true); ready().then(() => { play('open'); }); }
-export function setHumVolume(v) { hv = Math.max(0, Math.min(100, Math.round(v))); keep('atlas-humvol', hv); clearTimeout(ht); if (!hv) hum.pause(); else if (fixed) ht = setTimeout(humming, 180); else humming(); }
+export function setPack(p) { pack = p; keep('atlas-pack', p); if (!vol) return setVolume(50, true); ready().then(() => play('open')); }
+export function setHumVolume(v) { hv = pct(v); keep('atlas-humvol', hv); clearTimeout(ht); if (!hv) humming(); else ht = setTimeout(humming, 90); }
 export function setHum(k) { kind = k; keep('atlas-hum', k); if (!hv) return setHumVolume(40); humming(); }
 document.addEventListener('visibilitychange', humming);
