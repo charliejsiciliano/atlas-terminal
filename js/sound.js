@@ -1,7 +1,7 @@
 // Interface sounds: short clips from snd/ in normal audio players, which every browser (Safari too) plays reliably after a click.
 const NAMES = ['tick', 'off', 'on', 'close', 'open', 'news', 'web', 'fly']; // later ones win when two happen at once
 let on = true, amb = false, used = false, unlocked = false, next = null, lastFly = 0; try { on = localStorage.getItem('atlas-sound') !== '0'; amb = localStorage.getItem('atlas-amb') === '1'; } catch { }
-const keep = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { } }, mk = (n, pre) => { const x = new Audio(`snd/${n}.wav`); x.preload = pre; return x; };
+const keep = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { } }, mk = (n, pre) => { const x = new Audio(`snd/${n}.wav?2`); x.preload = pre; return x; };
 export const clips = Object.fromEntries(NAMES.map(n => [n, { i: 0, a: [mk(n, 'auto'), mk(n, 'auto')] }])); const hum = mk('hum', amb ? 'auto' : 'none'); hum.loop = true;
 function play(k) { const q = clips[k], x = q.a[q.i ^= 1]; try { x.currentTime = 0; } catch { } x.play().catch(() => { }); }
 function touch() { used = true; if (on && !unlocked) { unlocked = true; for (const k in clips) clips[k].a.forEach(x => x.load()); } if (amb && hum.paused) hum.play().catch(() => { }); } // a click gives the players permission for the rest of the visit
