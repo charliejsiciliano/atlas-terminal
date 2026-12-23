@@ -5,7 +5,7 @@ import { PAL, line, columns } from './charts.js';
 import { S, G, panel, head, applyFill } from './app.js';
 import { live, tv, quakes, nature, world, ago } from './live.js';
 export const KIND = { conflict: ['Conflicts', '#ef5a4d'], economy: ['Economy', '#3f9bf5'], disaster: ['Disasters', '#e8a01c'], politics: ['Politics', '#a894f5'] };
-const E = { list: [], cat: 'all', days: 2, at: 0, err: [] };
+const E = { list: [], cat: 'all', days: 3, at: 0, err: [] };
 async function fetchAll() {
   const r = await Promise.allSettled([world(E.days, DB.countries), quakes(), nature()]); E.err = r.map((x, i) => x.status === 'rejected' ? ['Wikipedia', 'USGS', 'NASA'][i] : null).filter(Boolean); E.list = r.flatMap(x => x.value || []).sort((a, b) => b.t - a.t || (b.size - a.size)); E.at = Date.now();
 }
@@ -33,7 +33,7 @@ function draw() {
 async function tick(first) { if (S.mode !== 'events') return; if (live) { await fetchAll(); if (S.mode !== 'events') return; if (E.cat !== 'story' && (first || !document.querySelector('#panel:hover'))) draw(); G.dirty = true; clearTimeout(S.timer); S.timer = setTimeout(tick, 3e5); } }
 export function openEvents() {
   S.pins = pins; G.pulse = true; S.evt = null; if (E.cat === 'story') E.cat = 'all'; draw(); if (G.alt < 2) G.flyTo(G.lon, Math.max(-20, Math.min(30, G.lat)), G.homeAlt()); if (Date.now() - E.at > 2e5) tick(true); else { clearTimeout(S.timer); S.timer = setTimeout(tick, 3e5); }
-  $('#panel').onclick = e => { if (S.mode !== 'events' || e.target.closest('a')) return; const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.ec) { E.cat = d.ec; S.evt = null; draw(); $('#panel .pb').scrollTop = 0; G.dirty = true; } else if (d.ev) show([E.list[d.ev]]); else if ('em' in d) { E.days = E.days < 7 ? 7 : 2; b.textContent = 'Loading'; tick(true); } };
+  $('#panel').onclick = e => { if (S.mode !== 'events' || e.target.closest('a')) return; const b = e.target.closest('button'); if (!b) return; const d = b.dataset; if (d.ec) { E.cat = d.ec; S.evt = null; draw(); $('#panel .pb').scrollTop = 0; G.dirty = true; } else if (d.ev) show([E.list[d.ev]]); else if ('em' in d) { E.days = E.days < 7 ? 7 : 3; b.textContent = 'Loading'; tick(true); } };
 }
 const day = s => new Date(s).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const story = { // one event explained in full
