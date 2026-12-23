@@ -1,6 +1,6 @@
 # Atlas Terminal
 
-Live at https://charliejsiciliano.github.io/atlas-terminal/
+Live at https://atlasterminalapp.com/
 
 A globe you can spin, zoom and stack maps on. Click a country, state or city for its numbers, compare up to eight countries, follow live world events, and open any S&P 500 company to see its sites, sales by place, partners and money.
 
@@ -62,4 +62,4 @@ For learning, not investment advice.
 
 ## Pages, previews and hosting
 `bash scripts/build_site.sh` builds the finished site into `_site`: a real page for every country, map and company (`scripts/pages.mjs`), the preview pictures people see when a link is shared (`scripts/cards.py`), a sitemap, and the offline copy phones keep (`sw.js`).
-The site's address and the visitor counter's key live in `site.json`. Change them there when the site moves, then run the Publish site workflow.
+Cloudflare runs that script and publishes the result on every push to `main` (settings in `wrangler.jsonc`). The site's address lives in `site.json`. The old GitHub Pages address only forwards people to the same page on the new site (`scripts/forward.mjs`).

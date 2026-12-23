@@ -1,4 +1,4 @@
-name: Publish site
+name: Forward the old address # the site itself is built and hosted by Cloudflare on every push
 on:
   push:
     branches: [main]
@@ -14,13 +14,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
-      - uses: actions/setup-python@v5
-        with: { python-version: '3.12' }
-      - run: pip install -q opencv-python-headless pillow numpy
-      - name: Build the site, its pages and preview pictures
-        env: { SITE_URL: 'https://charliejsiciliano.github.io/atlas-terminal/' }
-        run: bash scripts/build_site.sh
+      - name: Send the old address to the new site
+        run: CARDS=0 bash scripts/build_site.sh && node scripts/forward.mjs _site _old
       - uses: actions/upload-pages-artifact@v3
-        with: { path: _site }
+        with: { path: _old }
       - id: d
         uses: actions/deploy-pages@v4
