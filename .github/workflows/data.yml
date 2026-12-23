@@ -21,6 +21,7 @@ jobs:
       - name: Refresh countries and companies
         env: { ARGS: '${{ inputs.args }}', EVENT: '${{ github.event_name }}' }
         run: |
+          set -o pipefail; mkdir -p cache
           if [ "$EVENT" = push ]; then STEPS=$(jq -r .steps config/run.json); ARGS=$(jq -r .args config/run.json); else STEPS="world companies"; fi
           case "$STEPS" in *world*) python scripts/update_data.py 2>&1 | tee cache/world-log.txt || true;; esac
           case "$STEPS" in *companies*) python scripts/build_companies.py $ARGS || true;; esac

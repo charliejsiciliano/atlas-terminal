@@ -63,7 +63,9 @@ def gazetteer():
         if iso not in WORLD[k] or WORLD[k][iso][2] < p: WORLD[k][iso] = (lo, la, p, n)
 
 def place_us(city, st): return US.get((norm(city), st))
+HQ = {'Tysons Corner, Virginia': [-77.231, 38.919, 'USA'], 'Upper Macungie Township, Pennsylvania': [-75.62, 40.57, 'USA'], 'Washington County, Oregon': [-122.829, 45.509, 'USA'], 'Miami-Dade County, Florida': [-80.31, 25.78, 'USA'], 'Worsley, United Kingdom': [-2.38, 53.5, 'GBR'], 'Mayfield Village, Ohio': [-81.44, 41.55, 'USA']}
 def locate(txt):  # "Dublin, Ireland" or "Bentonville, Arkansas" -> [lon, lat, iso]
+    if txt in HQ: return HQ[txt]
     p = [x.strip() for x in re.split(r'[,;]', txt) if x.strip()]
     for i in range(len(p) - 1):
         s = p[i + 1].lower()
@@ -316,7 +318,12 @@ def main():
     gazetteer(); [ISO2.update({k: v}) for k, v in json.loads((ROOT / 'scripts/iso2.json').read_text()).items()]
     sp = js(get(FTM + 'sp500.json')); comp, wiki = {}, {x['t']: x.get('wiki') for x in sp}
     with cf.ThreadPoolExecutor(8) as ex:
-        for x, d in zip(sp, ex.map(lambda x: js(get(FTM + f'companies/{x["t"]}.json')), sp)): comp[x['t']] = d
+        def one_co(x):
+            try: return js(get(FTM + f'companies/{x["t"].replace(".", "-")}.json'))
+            except urllib.error.HTTPError: return None  # second share class of a company already listed
+        for x, d in zip(sp, ex.map(one_co, sp)):
+            if d: comp[x['t']] = d
+    sp = [x for x in sp if x['t'] in comp]
     log('companies', len(comp)); ali = json.loads((ROOT / 'scripts/aliases.json').read_text(encoding='utf-8')); aliases = {}
     for k, v in ali['names'].items():
         for n in v: aliases[n] = k

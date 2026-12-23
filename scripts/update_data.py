@@ -6,7 +6,7 @@ rewrites data/wdi/<id>.json and data/latest.json, and leaves a series untouched 
 download fails or comes back with far fewer countries than before.
 Needs only the Python standard library.  Run:  python scripts/update_data.py
 """
-import collections, csv, datetime, html, io, json, math, pathlib, re, sys, time, urllib.request
+import collections, csv, datetime, html, io, json, math, pathlib, re, sys, time, urllib.parse, urllib.request
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 from build_companies import CN
 
@@ -58,8 +58,18 @@ def owid(spec):
 
 
 def imf(code):
-    d = json.loads(get('https://www.imf.org/external/datamapper/api/v1/' + code))['values'][code]; y = datetime.date.today().year
-    return {{'UVK': 'XKX', 'WBG': 'PSE'}.get(k, k): {int(a): float(b) for a, b in v.items() if b is not None and int(a) <= y} for k, v in d.items()}
+    """IMF World Economic Outlook, through DBnomics because imf.org refuses automated readers."""
+    out, off, y = collections.defaultdict(dict), 0, datetime.date.today().year
+    while True:
+        q = urllib.parse.quote(json.dumps({'weo-subject': [code]}))
+        s = json.loads(get(f'https://api.db.nomics.world/v22/series/IMF/WEO:latest?dimensions={q}&observations=1&limit=500&offset={off}'))['series']
+        for d in s['docs']:
+            iso = {'UVK': 'XKX', 'WBG': 'PSE'}.get(d['dimensions']['weo-country'], d['dimensions']['weo-country'])
+            if 'pcent_gdp' not in str(d['dimensions'].get('unit', 'pcent_gdp')): continue
+            for p, v in zip(d['period'], d['value']):
+                if isinstance(v, (int, float)) and int(p[:4]) <= y: out[iso][int(p[:4])] = float(v)
+        off += len(s['docs'])
+        if off >= s['num_found'] or not s['docs']: return out
 
 
 # ---- tables that live on Wikipedia
