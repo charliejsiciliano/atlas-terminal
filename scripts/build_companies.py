@@ -64,7 +64,7 @@ def gazetteer():
         if iso not in WORLD[k] or WORLD[k][iso][2] < p: WORLD[k][iso] = (lo, la, p, n)
 
 def place_us(city, st): return US.get((norm(city), st))
-MOVED = {'XOM': 'Spring, Texas'}  # where the company list is out of date
+MOVED = {'XOM': 'Spring, Texas', 'MRK': 'Rahway, New Jersey', 'LIN': 'Woking, United Kingdom'}  # where the company list is out of date
 HQ = {'Tysons Corner, Virginia': [-77.231, 38.919, 'USA'], 'Upper Macungie Township, Pennsylvania': [-75.62, 40.57, 'USA'], 'Washington County, Oregon': [-122.829, 45.509, 'USA'], 'Miami-Dade County, Florida': [-80.31, 25.78, 'USA'], 'Worsley, United Kingdom': [-2.38, 53.5, 'GBR'], 'Mayfield Village, Ohio': [-81.44, 41.55, 'USA']}
 def locate(txt):  # "Dublin, Ireland" or "Bentonville, Arkansas" -> [lon, lat, iso]
     if txt in HQ: return HQ[txt]
@@ -205,28 +205,29 @@ def cand_lines(t, me, aliases):
     return out
 
 # ---- sort them
+NOTALL = re.compile(r'(?i)capital employed|union|bargain|represented by|hired|hiring|strike|retiree|pension|\bshares?\b|\bstock\b|\bPSUs?\b|\bRSUs?\b|patients|clients|laid off|reduc|severance|separat|volunteer|participa|eligible|recognized|donat|worksite|licensed|or more (?:eligible )?employees|between \d|segment\b|organization$|research and development organization|former|\badd(?:ed|s|ing)? approximately|acquired|filled|contractors? and|award|trained|deployed|buying|in Israel|dedicated to|clinicians only|merger|additional|franchis|third-party')
 def employees(lines, rev):
     best = []
     for x in lines:
-        if re.search(r'(?i)union|bargain|represented by|hired|strike|retire|pension|shares|stock|patients|customers served|laid off|reduction|severance|terminat|train(?:ed|ing) |volunteer|contractors? and|awarded|participants', x): w = -3
-        else: w = 0
-        w += 3 * bool(re.search(r'(?i)\b(?:we|company|corporation|inc\.?|subsidiaries|firm|group|registrant)\b.{0,60}\b(?:had|employ(?:ed|s)?|have|has)\b', x)) + 2 * bool(re.search(r'(?i)worldwide|globally|around the world|in total|total (?:number|of|workforce|employees|headcount)|\d+ countries|global (?:workforce|team|employee)', x)) + 2 * bool(re.search(r'(?i)as of|at (?:year|december|january|june|september)|end of', x)) - 2 * bool(re.search(r'(?i)of (?:whom|which|these)|\bin (?:the )?(?:united states|u\.s\.)\b', x))
-        for m in re.finditer(r'(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)? million|(?<=\| )\d{3}\b)', x):
-            tail, pre = x[m.end():m.end() + 110], x[max(0, m.start() - 70):m.start()]
-            if re.match(r'\s*(?:shares|square|hours|customers|patients|stores|locations|miles|tons)', tail) or pre.rstrip().endswith('$'): continue
-            near = bool(re.match(r'(?i)[^.|]{0,75}?\b' + NOUN, tail)) or bool(re.search(r'(?i)(?:employees|workforce|headcount|associates|employed)[^.]{0,60}$', pre))
-            if not near: continue
+        for m in re.finditer(r'(?<![$\d,.])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)? million|(?<=\| )\d{3}\b)', x):
+            tail, pre = x[m.end():m.end() + 120], x[max(0, m.start() - 90):m.start()]
+            if re.match(r'\s*(?:shares|square|hours|customers|patients|stores|locations|miles|tons|sales agenc)', tail) or pre.rstrip().endswith('$'): continue
+            if NOTALL.search(pre + m[0] + tail[:70]): continue
+            if not (re.match(r'(?i)[^.|]{0,75}?\b' + NOUN, tail) or re.search(r'(?i)(?:employees|workforce|headcount|associates|(?<!capital )employed|team)[^.]{0,60}$', pre)): continue
             n = int(float(m[1].split()[0]) * 1e6) if 'million' in m[1] else int(m[1].replace(',', ''))
             if not 100 <= n <= 2600000 or (rev and n * 9000 > rev * 1e6): continue
+            w = 3 * bool(re.search(r'(?i)\b(?:has|had|have|employ(?:s|ed)?|consisted of|comprised(?: of)?|totall?ed|total of|workforce of|team of|were|was)\s*(?:a total of|over|more than|approximately|about|nearly|around|roughly|some|in excess of|\W)*\s*$', pre))
+            w += 2 * bool(re.search(r'(?i)worldwide|globally|around the world|in total|\btotal\b|countries|global (?:workforce|team|employee)', pre + tail)) + 2 * bool(re.search(r'(?i)as of|at (?:year|fiscal|december|january|june|september)|end of|year-?end', x))
+            w -= 2 * bool(re.search(r'(?i)\bof (?:whom|which|these|those|our)\b[^.]{0,40}$', pre)) + 2 * bool(re.match(r'(?i)[^.,]{0,60}\b(?:in|based in|within|outside) (?:the )?(?:U\b|United States|North America|Europe|Asia|China|India|Mexico)', tail))
             best.append((w, n))
             if 'respectively' in x: break  # this year comes first
-    if not best: return None
-    top = max(w for w, _ in best); return max(n for w, n in best if w >= max(top - 1, 0)) if top >= 0 else None
+    if not best or max(best)[0] < 2: return None
+    top = max(w for w, _ in best); return max(n for w, n in best if w >= max(top - 2, 2))
 
-BAD = re.compile(r'(?i)compet(?!en)|rival|peer group|\bindex\b|litigation|lawsuit|plaintiff|defendant|\bsued\b|complaint|settle|infring|formerly|prior to joining|served as|\bdirector\b|board of|vice president|chief \w+ officer|spin-?off|acqui[rs]|merger|auditor|pension|trustee|credit agreement|underwrit|notes due|trademark|impairment|equity[- ]method|preferred stock|common stock|investments? in|stake in|market share|court|antitrust|biosimilar|divest|sale of (?:our|the|its) |joint filing|benchmark|cyber|outage|breach of|appeal|jury|paragraph iv|generic version|ownership interest|swap|counterpart|rating')
+BAD = re.compile(r'(?i)compet(?!en)|rival|peer group|\bindex\b|litigation|lawsuit|plaintiff|defendant|\bsued\b|complaint|settle|infring|formerly|prior to joining|served as|\bdirector\b|board of|vice president|chief \w+ officer|spin-?off|acqui[rs]|merger|auditor|pension|trustee|credit agreement|underwrit|notes due|trademark|impairment|equity[- ]method|preferred stock|common stock|investments? in|stake in|market share|court|antitrust|biosimilar|divest|sale of (?:our|the|its) |joint filing|benchmark|cyber|outage|breach of|appeal|jury|paragraph iv|generic version|ownership interest|\bswaps?\b|counterpart|\bratings?\b|entity list|sanction|\bliens?\b|bankrupt|indebtedness|no longer|ceased|stopped|laws and regulations|export control')
 BADH = re.compile(r'(?i)compet|legal|litigation|investments?$|director|executive officers|pension|exhibit|peer|signature|performance graph|\bdebt\b|acquisition|divestiture|patent|contingenc|cyber|governance|biograph')
-CUE = [('cus', r'customers?\b|\bclients?\b|(?:sales|sold|sell|sells|selling|shipments?|supplies|supply|deliver\w*) to\b|revenues? (?:is |was |are |were )?(?:derived )?from|(?:through|to|by) (?:[\w\-]+ ){0,5}(?:retailers?|distributors?|wholesalers?|resellers?|dealers|merchants)\b|(?:retailers?|distributors?|wholesalers?|resellers?|mass merchants|OEMs?),? (?:including|such as|like)|\btenants?\b|lease[sd]? to\b|orders? from\b|contracts? to (?:supply|provide|build)'),
-       ('sup', r'\bsuppliers?\b|\bvendors?\b|rel(?:y|ies|ied|iance) (?:up)?on|depend\w* (?:up)?on|(?:purchase|buy|bought|obtain|source|procure|receive|license)[sd]?\b[^.;]{0,70}\bfrom\b|(?:supplied|manufactured|produced|made|assembled|provided|hosted|operated|serviced|fabricated) by\b|foundr(?:y|ies)|contract manufacturers?|subcontractors?|supply agreements? with|outsourc\w+|third[- ]party (?:manufacturers?|providers?|logistics)|cloud (?:service )?providers?|web services|collaborat\w+ (?:agreements? )?with|partner(?:s|ed|ship|ships)?\b[^.;]{0,25}with|co-?develop\w*|joint venture with|alliances? with|vehicle manufacturers')]
+CUE = [('cus', r'(?:customers?|clients?)\b(?:,|\s)[^.;]{0,90}?\b(?:include[sd]?|including|such as|are|were|range|namely|like)\b|(?:largest|principal|significant|major|key|primary|single|top \w+) (?:[\w\-]+ ){0,2}(?:customers?|clients?|tenants?)\b|(?:sales|sold|sell|sells|selling|shipments?|supplies|supply|deliver\w*) to\b|revenues? (?:is |was |are |were )?(?:derived )?from|(?:through|to|by) (?:[\w\-]+ ){0,5}(?:retailers?|distributors?|wholesalers?|resellers?|dealers|merchants)\b|(?:retailers?|distributors?|wholesalers?|resellers?|mass merchants|OEMs?),? (?:including|such as|like)|\btenants?\b|lease[sd]? to\b|orders? from\b|contracts? to (?:supply|provide|build)'),
+       ('sup', r'\bsuppliers?\b(?! of\b)|\bvendors?\b(?! of\b)|hosted (?:on|by)|rel(?:y|ies|ied|iance) (?:up)?on|depend\w* (?:up)?on|(?:purchase|buy|bought|obtain|source|procure|receive|license)[sd]?\b[^.;]{0,70}\bfrom\b|(?:supplied|manufactured|produced|made|assembled|provided|hosted|operated|serviced|fabricated) by\b|foundr(?:y|ies)|contract manufacturers?|subcontractors?|supply agreements? with|outsourc\w+|third[- ]party (?:manufacturers?|providers?|logistics)|cloud (?:service )?providers?|web services|collaborat\w+ (?:agreements? )?with|partner(?:s|ed|ship|ships)?\b[^.;]{0,25}with|co-?develop\w*|joint venture with|alliances? with|vehicle manufacturers')]
 AFTER = [('cus', r'(?i)^[^.;]{0,130}(?:accounted for|represented|comprised|contributed)[^.;]{0,90}(?:sales|revenue)|^[^.;]{0,40}(?:is|was|are|were) (?:our|the company.s|its) (?:largest|only|primary|principal|major) customers?'), ('sup', r'(?i)^[^.;]{0,60}(?:supplies|provides|manufactures|makes|produces) (?:us|our|the company)|^[^.;]{0,40}(?:is|was|are|were) (?:our|the company.s|its) (?:sole|largest|primary|principal|main|exclusive) (?:supplier|provider|manufacturer|vendor|distributor)')]
 def named(cands):
     hits, pct, ev = collections.defaultdict(collections.Counter), {}, {}
@@ -242,8 +243,11 @@ def named(cands):
                 if re.search('(?i)' + rx, lead): kind = kd; break
         for kd, rx in AFTER:
             if re.search(rx, post): kind = kd
+        if re.search(r'(?i)(?:significant|largest|major|principal|primary|key) customers[^.;]{0,60}(?:includ|such as|were|are)', pre): kind = 'cus'
+        if re.search(r'(?i)web services|\baws\b|google (?:cloud|maps|play|drive)|azure|app store|apple store|apple tv', nm + post[:22]) and not re.search(r'(?i)(?:our|largest|significant) customers (?:include|are|were)|to serve|tenant', q): kind = 'sup' if kind or re.search(r'(?i)host|cloud|platform', q) else None
         if not kind: continue
-        p = re.match(r'(?i)[^.%;]{0,70}?(\d{1,2}(?:\.\d+)?)\s?%', post) if kind == 'cus' and re.search(r'(?i)(?:sales|revenue)', q) and re.search(r'(?i)accounted|represent|approximately|% of', q) and not re.search(r'(?i)receivable|segment', q) else None
+        p = re.match(r'\s*\((?:approximately )?(\d{1,2}(?:\.\d+)?)\s?%\)', post) if kind == 'cus' and re.search(r'(?i)revenue|sales', q) else None
+        p = p or re.match(r'(?i)[^.%;]{0,70}?(\d{1,2}(?:\.\d+)?)\s?%', post) if kind == 'cus' and re.search(r'(?i)(?:sales|revenue)', q) and re.search(r'(?i)accounted|represent|approximately|% of', q) and not re.search(r'(?i)receivable|segment|collectively|combined|together|aggregate|or more|more than|at least|over \d|excess', q) else None
         if p and 3 <= float(p[1]) < 95: pct[k] = max(pct.get(k, 0), float(p[1]))
         hits[k][kind] += 1; ev.setdefault((k, kind), q)
     out = []
@@ -270,7 +274,8 @@ def tidy(g):
         n = re.sub(r'\b(And|Of|The|Other)\b(?<!^And)(?<!^Of)(?<!^The)(?<!^Other)', lambda m: m[0].lower(), n); n = n[:1].upper() + n[1:]
         if not iso:
             k, x = re.split(r'(?i)\s*\(?(?:excluding|except|ex-|other than)', n + ' ', maxsplit=1)[0].lower(), re.split(r'(?i)excluding|except|ex-|other than', n + ' ', maxsplit=1); drop = {CN[c] for c in CN if len(x) > 1 and len(c) > 3 and c in x[1].lower()}
-            iso = sorted({i for rx, L in AREA if re.search(rx, k) for i in L if i in NAME and i != 'ATA'} - single - drop) if not re.search(r'(?i)^(?:non-|outside)', n) else []
+            combo = [CN.get(q.strip(' .()"').lower(), {'us&can': 'USA'}.get(q.strip().lower())) for q in re.split(r'(?i)\s*(?:,|/|&|\band\b)\s*', re.sub(r'(?i)\bsar\b|\bmainland\b|\(.*', '', n.replace('\xa0', ' '))) if q.strip(' .')]
+            iso = combo if combo and all(combo) else sorted({i for rx, L in AREA if re.search(rx, k) for i in L if i in NAME and i != 'ATA'} - single - drop) if not re.search(r'(?i)^(?:non-|outside)', n) else []
         out.append([n, iso, round(v / 1e6, 1), round(p / 1e6, 1) if p else None])
     return {'end': g['end'], 'total': round(tot / 1e6, 1), 'rows': sorted(out, key=lambda r: -r[2])}
 
