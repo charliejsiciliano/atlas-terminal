@@ -3,11 +3,13 @@ import { $, esc, load, DB } from './data.js';
 import { xyz } from './globe.js';
 import { PAL, line, columns } from './charts.js';
 import { S, G, panel, head, applyFill } from './app.js';
+import { say } from './sound.js';
 import { live, tv, quakes, nature, world, ago } from './live.js';
 export const KIND = { conflict: ['Conflicts', '#ef5a4d'], economy: ['Economy', '#3f9bf5'], disaster: ['Disasters', '#e8a01c'], politics: ['Politics', '#a894f5'] };
 const E = { list: [], cat: 'all', days: 3, at: 0, err: [] };
 async function fetchAll() {
-  const r = await Promise.allSettled([world(E.days, DB.countries), quakes(), nature()]); E.err = r.map((x, i) => x.status === 'rejected' ? ['Wikipedia', 'USGS', 'NASA'][i] : null).filter(Boolean); E.list = r.flatMap(x => x.value || []).sort((a, b) => b.t - a.t || (b.size - a.size)); E.at = Date.now();
+  const old = new Set(E.list.map(e => e.title));
+  const r = await Promise.allSettled([world(E.days, DB.countries), quakes(), nature()]); E.err = r.map((x, i) => x.status === 'rejected' ? ['Wikipedia', 'USGS', 'NASA'][i] : null).filter(Boolean); E.list = r.flatMap(x => x.value || []).sort((a, b) => b.t - a.t || (b.size - a.size)); E.at = Date.now(); if (old.size && E.list.some(e => !old.has(e.title) && e.src !== 'NASA EONET' && E.keep === E.days)) say('news'); E.keep = E.days;
 }
 const news = e => !!e.day, pick = () => E.cat === 'all' ? E.list.filter(e => news(e) || (e.kind === 'Earthquake' ? e.size >= 8.4 : e.kind !== 'Wildfire')).sort((a, b) => news(b) - news(a) || b.t - a.t) : E.list.filter(e => e.cat === E.cat).sort((a, b) => news(b) - news(a) || b.t - a.t); // news first, and only big quakes in All
 function pins(c, g, P, text, dot) {

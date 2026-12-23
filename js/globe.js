@@ -175,7 +175,7 @@ export class Globe {
     const gl = this.gl, out = [];
     for (const s of segs) {
       const pts = []; if (typeof s[0] === 'number') for (let i = 0; i < s.length; i += 2) pts.push(xyz(s[i], s[i + 1], o.r || 1)); else for (const p of s) pts.push(p.length === 3 && o.raw ? p : xyz(p[0], p[1], p[2] || o.r || 1));
-      const n = pts.length - 1; for (let i = 0; i < n; i++) { if (o.dash && i % 2) continue; out.push(...pts[i], ...pts[i + 1], i / n, (i + 1) / n); }
+      const n = pts.length - 1, ph = o.phase ? Math.random() : 0; for (let i = 0; i < n; i++) { if (o.dash && i % 2) continue; out.push(...pts[i], ...pts[i + 1], i / n + ph, (i + 1) / n + ph); }
     }
     this.removeLines(id); const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lq); let l = gl.getAttribLocation(this.pl.p, 'q'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
@@ -214,7 +214,7 @@ export class Globe {
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.pl.p); this.cam(this.pl.u); const s = this.dpr * this.quality;
     for (const l of [...this.lines.values()].sort((a, b) => a.z - b.z)) { if (!l.show || !l.n) continue; const c = typeof l.color === 'function' ? l.color(this) : l.color; if (c[3] <= 0) continue; gl.uniform4fv(this.pl.u.color, c); gl.uniform1f(this.pl.u.width, (typeof l.width === 'function' ? l.width(this) : l.width) * s); gl.uniform1f(this.pl.u.flow, l.flow); gl.uniform1f(this.pl.u.time, (this.time * .45) % 1); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
-    if (this.points.size) { gl.useProgram(this.pp.p); this.cam(this.pp.u); gl.uniform1f(this.pp.u.scale, s * Math.max(.75, Math.min(2.1, Math.pow(this.ppd / 8, .32)))); for (const p of this.points.values()) { gl.bindVertexArray(p.vao); gl.drawArrays(gl.POINTS, 0, p.n); } }
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.points.size) { gl.useProgram(this.pp.p); this.cam(this.pp.u); gl.uniform1f(this.pp.u.scale, s * Math.max(.75, Math.min(2.1, Math.pow(this.ppd / 8, .32)))); for (const p of this.points.values()) { gl.bindVertexArray(p.vao); gl.drawArrays(gl.POINTS, 0, p.n); } }
     gl.bindVertexArray(null);
   }
   paint() { const c = this.c2; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.clearRect(0, 0, this.w, this.h); for (const p of this.painters) p(c, this); }

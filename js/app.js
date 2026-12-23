@@ -4,6 +4,8 @@ import { PAL, line, showTip, hideTip } from './charts.js';
 import { openCompare } from './compare.js';
 import { openAbout } from './about.js';
 import { openEvents } from './events.js';
+import { web, syncWeb, drawWeb, toggleWeb, webKey, webHover, WEBINFO } from './web.js';
+import { say, whoosh, soundOn, setSound, ambOn, ambient } from './sound.js';
 import { openStocks, openCompany, searchCompanies } from './stocks.js';
 
 export const RAMP = {
@@ -76,7 +78,7 @@ export function bins(a) {
 function nice(x) { if (!x) return 0; const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 1); return Math.round(x / p) * p; }
 export function colorOf(a, v, b) { if (CAT[a.id]) return CAT[a.id][catKey(a.id, v)][1]; let i = b.cut.findIndex(c => v < c); if (i < 0) i = b.cut.length; const n = b.ramp.length; return b.ramp[b.cut.length >= n - 1 ? i : Math.round(i / b.cut.length * (n - 1))]; }
 export function applyFill() {
-  G.lights = S.mode ? .38 : 1; G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
+  G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
   if (S.mode === 'stocks') { for (const [iso, c] of S.stock || []) set(iso, c, 200); on = S.stock ? 1 : 0; }
   else if (S.mode === 'events') on = 0;
   else {
@@ -84,7 +86,7 @@ export function applyFill() {
     if (f) { f.b = bins(f); on = 1; for (const c of DB.countries) { if (c.id === 'ATA') continue; const v = mv(f, c.id); set(c.id, v == null ? '#1d232b' : colorOf(f, v, f.b), v == null ? 215 : S.surf ? 150 : 243); } gs.forEach((g, n) => { const m = meta(g.id); G.addLines('g:' + g.id, m.m.flatMap(i => DB.shapes[i] ? outline(DB.shapes[i]) : []), { r: 1.0007, color: rgba(EDGE[n % 5]), width: 1.7, z: 4 }); }); }
     else if (gs.length) { on = .3; const acc = {}; for (const g of gs) for (const i of meta(g.id).m) (acc[i] ||= []).push(rgb(meta(g.id).color)); for (const i in acc) { const c = [0, 1, 2].map(k => Math.round(acc[i].reduce((s, x) => s + x[k], 0) / acc[i].length)); G.lut.set([...c, 185], DB.by[i].k * 4); } }
   }
-  G.fillOn = on; G.setLut();
+  G.fillOn = on; G.setLut(); syncWeb();
 }
 
 // ------------------------------------------------ dock, tray, legend
@@ -94,7 +96,7 @@ function drawDock() {
   $('#dock').innerHTML = CATS.map(([k, t]) => `<button data-c="${k}" class="${cat === k ? 'on' : ''}" aria-expanded="${cat === k}">${t}${n(k) ? `<b>${n(k)}</b>` : ''}</button>`).join('') + '<button class="hide" data-hide="1">Hide</button>';
 }
 function drawTray() {
-  drawDock(); const t = $('#tray'), top = t.scrollTop; t.hidden = !cat; if (!cat) return; const on = id => S.act.some(a => a.id === id) || S.view[id];
+  drawDock(); $('#web').hidden = !!cat; const t = $('#tray'), top = t.scrollTop; t.hidden = !cat; if (!cat) return; const on = id => S.act.some(a => a.id === id) || S.view[id];
   const chip = m => `<div class="chip ${on(m.id) ? 'on' : ''}"><button data-t="${m.id}" aria-pressed="${!!on(m.id)}">${esc(m.name)}</button><button class="i" data-i="${m.id}" aria-label="What is ${esc(m.name)}?">i</button></div>`;
   const sec = (h, a) => a.length ? `<h3>${h}</h3><div class="chips">${a.map(chip).join('')}</div>` : '';
   t.innerHTML = cat === 'view' ? sec('What the globe shows', OV.filter(o => o.cat === cat)) : sec(cat === 'nature' ? 'Land and water' : 'Places and routes', OV.filter(o => o.cat === cat)) + (cat === 'politics' ? sec('Alliances and groups', DB.groups) : '') + sec('Color countries by', DB.ind.filter(i => i.cat === cat)); t.scrollTop = top;
@@ -157,8 +159,8 @@ function near(x, y) { // closest plant, airport or port
 }
 let ht = 0;
 function onHover(x, y, e) {
-  if (e.pointerType === 'touch') return; const t = performance.now(); if (t - ht < 32) return; ht = t; const h = hot(x, y), n = h ? h.h : near(x, y); if (n) showTip(n, e.clientX, e.clientY); else hideTip();
-  const p = pick(x, y), k = p?.f ? DB.by[p.f.p.iso]?.k || 0 : 0; G.ov.style.cursor = h || k ? 'pointer' : ''; if (k !== G.hover) { G.hover = k; G.dirty = true; }
+  if (e.pointerType === 'touch') return; const t = performance.now(); if (t - ht < 32) return; ht = t; const h = hot(x, y), n = h ? h.h : near(x, y); const p = pick(x, y), k = p?.f ? DB.by[p.f.p.iso]?.k || 0 : 0, wt = webHover(k ? p.f.p.iso : 0); if (n || wt) showTip(n || wt, e.clientX, e.clientY); else hideTip();
+   G.ov.style.cursor = h || k ? 'pointer' : ''; if (k !== G.hover) { G.hover = k; G.dirty = true; }
 }
 function onClick(x, y, e) {
   $('#hint').style.opacity = 0; if (cat) { cat = null; drawTray(); } const h = hot(x, y); if (h) { if (h.go) h.go(); else showTip(h.h, e.clientX, e.clientY); return; } const n = near(x, y); if (n) { showTip(n, e.clientX, e.clientY); return; } hideTip(); if (S.mode) return;
@@ -167,9 +169,9 @@ function onClick(x, y, e) {
 }
 
 // ------------------------------------------------ side panel
-export function panel(html) { $('#hint').style.opacity = 0; const p = $('#panel'); p.innerHTML = html; document.body.classList.add('open'); offset(); p.querySelector('.pb')?.scrollTo(0, 0); }
+export function panel(html) { $('#hint').style.opacity = 0; const p = $('#panel'); p.innerHTML = html; hideTip(); if (!document.body.classList.contains('open')) say('open'); document.body.classList.add('open'); syncWeb(); offset(); p.querySelector('.pb')?.scrollTo(0, 0); }
 function offset() { const o = document.body.classList.contains('open'), m = innerWidth <= 760; G.setOffset(o && !m ? -200 : 0, o && m ? innerHeight * .25 : 0); }
-export function closePanel(keep) { document.body.classList.remove('open'); if (S.mode) { S.mode = S.pins = S.stock = S.tips = S.co = null; $('#panel').onclick = null; clearTimeout(S.timer); for (const k of [...G.lines.keys()]) if (k.startsWith('co')) G.removeLines(k); for (const k of [...G.points.keys()]) if (k.startsWith('co')) G.removePoints(k); if (location.hash) history.replaceState(null, '', location.pathname + location.search); G.pulse = S.act.some(a => a.id === 'conflicts'); applyFill(); } S.sel = S.st = null; G.sel = 0; G.removeLines('sel'); G.removeLines('trx'); G.removeLines('trm'); offset(); drawLegend(); mark(); G.lastTouch = performance.now(); }
+export function closePanel(keep) { if (document.body.classList.contains('open')) say('close'); document.body.classList.remove('open'); if (S.mode) { S.mode = S.pins = S.stock = S.tips = S.co = null; $('#panel').onclick = null; clearTimeout(S.timer); for (const k of [...G.lines.keys()]) if (k.startsWith('co')) G.removeLines(k); for (const k of [...G.points.keys()]) if (k.startsWith('co')) G.removePoints(k); if (location.hash) history.replaceState(null, '', location.pathname + location.search); G.pulse = S.act.some(a => a.id === 'conflicts'); applyFill(); } S.sel = S.st = null; G.sel = 0; G.removeLines('sel'); G.removeLines('trx'); G.removeLines('trm'); offset(); syncWeb(); drawLegend(); mark(); G.lastTouch = performance.now(); }
 const mark = () => document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === S.mode));
 const head = (t, s) => `<div class="ph"><h2>${esc(t)}</h2><button class="close" data-close aria-label="Close">×</button><p>${s}</p></div>`;
 export { head, mark };
@@ -181,7 +183,7 @@ export function openCountry(iso, tab = 'rank', fly = true) {
 }
 function drawCountry() {
   const c = DB.by[S.sel], t = S.tab; const tabs = [['rank', 'World rank'], ['trade', 'Trade'], ['near', 'Neighbors'], ['info', 'Profile']];
-  panel(head(c.n, esc([c.sub || c.region, c.cap && 'Capital: ' + c.cap].filter(Boolean).join('. '))) + `<div class="acts"><button class="btn go" data-cmp="${c.id}">Compare with others</button><button class="btn" data-out>See the area around it</button></div><div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
+  panel(head(c.n, esc([c.sub || c.region, c.cap && 'Capital: ' + c.cap].filter(Boolean).join('. '))) + `<div class="acts"><button class="btn go" data-cmp="${c.id}">Compare with others</button></div><div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
   const b = $('#panel .pb'); ({ rank: tabRank, trade: tabTrade, near: tabNear, info: tabInfo })[t](b, c);
 }
 const HEAD = ['gdp', 'gdppc', 'growth', 'inflation', 'policyrate', 'debt', 'unemployment', 'pop', 'lifeexp', 'milspend'];
@@ -239,14 +241,15 @@ const goHit = i => { const h = hl[i]; if (!h) return; $('#hits').hidden = true; 
 export function go(k) { if (k === 'compare') return openCompare(S.sel); if (k === S.mode && !(k === 'stocks' && S.co)) return closePanel(); closePanel(); cat = null; drawTray(); if (k !== 'about') S.mode = k; ({ events: openEvents, stocks: openStocks, about: openAbout })[k](); applyFill(); drawLegend(); mark(); }
 function settings(open) {
   const el = $('#set'); el.hidden = !open; $('#gear').setAttribute('aria-expanded', open); $('#gear').classList.toggle('on', open); if (!open) return; const tg = (id, n) => `<button class="sw2 ${S.view[id] ? 'on' : ''}" data-vw="${id}" role="switch" aria-checked="${!!S.view[id]}"><span>${n}</span><i></i></button>`;
-  el.innerHTML = `<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About this site and its data</button>`;
+  const sw = (id, n, v) => `<button class="sw2 ${v ? 'on' : ''}" data-sw="${id}" role="switch" aria-checked="${v}"><span>${n}</span><i></i></button>`;
+  el.innerHTML = `<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${sw('snd', 'Sounds', soundOn())}${sw('amb', 'Space hum in the background', ambOn())}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About this site and its data</button>`;
 }
 function wire() {
   document.addEventListener('click', e => {
-    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find')) $('#hits').hidden = true; if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset;
-    if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
-    else if (t.id === 'gear') settings($('#set').hidden); else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
-    else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } else if ('out' in d) { const c = DB.by[S.sel]; G.flyTo(c.lab[0], c.lab[1], Math.min(2.6, Math.max(.5, G.alt * 2.4))); }
+    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find')) $('#hits').hidden = true; if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
+    if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; $('#web').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; $('#web').hidden = false; }
+    else if (t.id === 'gear') settings($('#set').hidden); else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if (d.sw) { d.sw === 'snd' ? setSound(!soundOn()) : ambient(!ambOn()); settings(true); } else if ('web' in d) toggleWeb(); else if (d.wk) webKey(d.wk); else if ('winfo' in d) { const r = t.getBoundingClientRect(); showTip(WEBINFO, r.left - 120, r.top - 190); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
+    else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } 
     else if (t.parentNode.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
   });
   $('#legend').addEventListener('input', async e => { const id = e.target.dataset.y; if (!id) return; const a = S.act.find(x => x.id === id), m = meta(id); a.year = +e.target.value === m.y1 ? null : +e.target.value; e.target.nextElementSibling.textContent = a.year || 'Latest'; if (a.year) a.s = await series(id); applyFill(); G.dirty = true; });
@@ -267,7 +270,7 @@ async function start() {
     const first = [boot(), G.loadTex('day', 'tex/day2k.jpg'), G.loadTex('night', 'tex/night4k.jpg', { gray: 1 }), G.loadTex('ids', 'tex/ids.png', { gray: 1, nearest: 1 }), G.loadTex('glow', 'tex/glow.jpg', { gray: 1 })]; let n = 0; first.forEach(p => p.then(() => pr(++n / first.length * 100))); await Promise.all(first);
   } catch (e) { console.error(e); $('#bt').textContent = 'The map data did not load. Check your connection and reload.'; return; }
   G.addLines('world', allLines(DB.topo), { r: 1.0002, width: g => g.fillOn >= 1 || g.surfMix ? .9 : Math.min(1.25, .55 + .7 / (g.alt + .35)), z: 2, color: g => (g.fillOn >= 1 || g.surfMix) && !S.mode ? (g.theme ? [0, 0, 0, .85] : [.015, .04, .085, .8]) : [...accent(), g.theme ? .85 : Math.min(.9, .34 + .5 / (g.alt + .5))] });
-  G.painters.push(paint); G.on = { hover: onHover, click: onClick, move: onMove, leave: () => { hideTip(); if (G.hover) { G.hover = 0; G.dirty = true; } } };
+  const fly = G.flyTo.bind(G); G.flyTo = (a, b, c, ms = 1300) => { if (Math.hypot(wrap(a - G.lon), b - G.lat) > 9 || Math.abs(Math.log((c || G.alt) / G.alt)) > .6) whoosh(ms); fly(a, b, c, ms); }; drawWeb(); G.painters.push(paint); G.on = { hover: onHover, click: onClick, move: onMove, leave: () => { hideTip(); webHover(0); if (G.hover) { G.hover = 0; G.dirty = true; } } };
   try { if (localStorage.getItem('atlas-look') === 't') look(true); } catch { } drawTray(); applyView(); wire(); document.body.classList.add('ready'); Promise.all(['500 13px Barlow', '600 13px Barlow', '500 13px "Barlow Semi Condensed"', 'italic 16px Newsreader'].map(f => document.fonts.load(f))).then(() => G.dirty = true, () => { });
   const big = innerWidth > 760 || devicePixelRatio > 2; await G.loadTex('day', big ? 'tex/day8k.jpg' : 'tex/day4k.jpg').then(ok => ok === false && G.loadTex('day', 'tex/day4k.jpg')).catch(() => { }); if (big) G.loadTex('night', 'tex/night8k.jpg', { gray: 1 }).catch(() => { });
 }

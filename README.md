@@ -17,7 +17,7 @@ No build step and no libraries. To run it on your own computer:
 | Country statistics, rates, ratings, debt, conflict counts | Mondays | World Bank, Our World in Data, IMF, Wikipedia |
 | Company sites, sales by place, partners, staff | Mondays, when a new annual report is out | SEC 10-K filings, EPA, Wikidata, Follow the Money |
 
-Updated by hand: store locations (see below), alliances, undersea cables, the Hormuz story, and Nvidia's chip-making route.
+Updated by hand: store locations (see below), alliances, undersea cables, the "In depth" Hormuz story, and Nvidia's chip-making route.
 
 ## Settings the repository needs
 
@@ -36,6 +36,8 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 | `js/app.js` | Maps, legend, clicking, side panel, search, settings |
 | `js/stocks.js` | Company list and company pages |
 | `js/events.js`, `js/live.js` | Live events, prices and news |
+| `js/web.js` | The connections view: trade and company lines all at once |
+| `js/sound.js` | Interface sounds, made in the browser |
 | `js/compare.js`, `js/charts.js` | Comparison screen and charts |
 | `data/indicators.json` | The list of statistics. Add a World Bank code here to add a map |
 | `data/wdi/` | One file per statistic, every country and year |

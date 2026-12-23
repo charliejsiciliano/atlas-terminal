@@ -451,6 +451,17 @@ def main():
         for n in json.loads((OUT / f'{i[0]}.json').read_text(encoding='utf-8')).get('named', []):
             if n[0] in live: links[n[0]][(i[0], 'cus' if n[1] == 'sup' else 'sup')] = 1
     dump(X / 'links.json', {k: [list(x) for x in v] for k, v in sorted(links.items())})
+    pos = {i[0]: i[4] for i in idx}; webl = []  # lines for the connections view
+    def country(w): w = w.split(',')[-1].strip().lower(); return 'USA' if w in STN or w == 'washington, d.c.' else CN.get(w)
+    for i in idx:
+        d = json.loads((OUT / f'{i[0]}.json').read_text(encoding='utf-8')); home = i[4][2] if i[4][0] is not None else None
+        if not home: continue
+        top = [k for k, _ in sorted((d.get('subs') or {}).items(), key=lambda x: -x[1]) if k != home and k in NAME][:3]; pts = []
+        for q in d.get('named') or []:
+            ll = pos.get(q[0]) or ([ali['where'][q[0]][3], ali['where'][q[0]][4], country(ali['where'][q[0]][2])] if q[0] in ali['where'] else None)
+            if ll and ll[0] is not None: pts.append([ll[0], ll[1], ll[2]])
+        if top or pts: webl.append([i[0], i[4][0], i[4][1], home, top, pts])
+    dump(X / 'web.json', webl)
     n = len(idx); log(f'{n} companies. HQ placed {sum(1 for i in idx if i[4][0] is not None)}, with sites {sum(1 for i in idx if i[7])}, revenue by place {sum(i[8] for i in idx)}, named partners {sum(1 for i in idx if i[9])}')
     ev = [[t, *n] for t, r in res.items() if r for n in r.get('named', [])]
     (ROOT / 'cache').mkdir(exist_ok=True); (ROOT / 'cache/named.tsv').write_text('\n'.join('\t'.join(map(str, e)).replace('\n', ' ') for e in ev), encoding='utf-8'); (ROOT / 'cache/log.txt').write_text('\n'.join(LOG), encoding='utf-8')
