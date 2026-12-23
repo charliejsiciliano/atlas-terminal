@@ -2,7 +2,8 @@
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const cache = new Map();
-export const load = p => { if (!cache.has(p)) cache.set(p, fetch(p).then(r => { if (!r.ok) throw new Error(p); return r.json(); }).catch(e => { cache.delete(p); throw e; })); return cache.get(p); };
+const REL = ''; // stamped when the site is published, so browsers never mix two releases
+export const load = p => { if (!cache.has(p)) cache.set(p, fetch(p + REL).then(r => { if (!r.ok) throw new Error(p); return r.json(); }).catch(e => { cache.delete(p); throw e; })); return cache.get(p); };
 export const DB = { countries: [], by: {}, ind: [], indBy: {}, latest: {}, ranks: {}, shapes: {}, groups: [] };
 
 export async function boot() {
