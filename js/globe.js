@@ -16,7 +16,7 @@ in vec2 p; out vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }`;
 const GLOBE_FS = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec2 v; out vec4 o;
-uniform vec3 R,U,D,sun; uniform vec2 off; uniform float dist,asp,f,theme,surfMix,fillOn,alt,px,glowK,borders,dayNight;
+uniform vec3 R,U,D,sun; uniform vec2 off; uniform float dist,asp,f,theme,surfMix,fillOn,alt,px,glowK,borders,dayNight,lights;
 uniform sampler2D day,night,ids,glow,surf,lut;
 uniform float hover,sel;
 const float PI=3.14159265;
@@ -60,7 +60,7 @@ void main(){
     vec3 lit=da*mix(1.05,.30+.95*pow(max(s,0.),.7),dayNight);
     vec3 rf=reflect(-sun,N); lit+=(1.-land)*vec3(1.,.93,.8)*pow(max(dot(rf,-rd),0.),38.)*.22*dayNight;
     lit+=vec3(.55,.22,.05)*exp(-pow((s-.02)*14.,2.))*.16*dayNight;
-    float cl=smoothstep(1.4,.18,alt); if(cl>.02){ float so=soft(night,uv); ni=mix(ni,so*so*(3.-2.*so)*.35+so*.55,cl); } vec3 dark=da*vec3(.045,.066,.115)*mix(1.,3.2,cl)+vec3(.0035,.006,.013);
+    float cl=smoothstep(1.4,.18,alt); if(cl>.02){ float so=soft(night,uv); ni=mix(ni,so*so*(3.-2.*so)*.35+so*.55,cl); } ni*=lights; vec3 dark=da*vec3(.045,.066,.115)*mix(1.,3.2,cl)+vec3(.0035,.006,.013);
     dark+=vec3(1.,.74,.42)*ni*mix(1.75,.95,cl)+vec3(1.,.55,.22)*wide*mix(.55,.12,cl);
     col=mix(dark,lit,dm);
   } else {
@@ -106,7 +106,7 @@ export class Globe {
     if (!gl) throw new Error('webgl2');
     this.lon = -40; this.lat = 22; this.alt = 3.4; this.ox = 0; this.oy = 0; this.tox = 0; this.toy = 0;
     this.vx = 0; this.vy = 0; this.spin = true; this.tween = null; this.dirty = true;
-    this.theme = 0; this.borders = 1; this.dayNight = 1; this.surf = null; this.surfMix = 0; this.fillOn = 0; this.hover = 0; this.sel = 0;
+    this.theme = 0; this.lights = 1; this.borders = 1; this.dayNight = 1; this.surf = null; this.surfMix = 0; this.fillOn = 0; this.hover = 0; this.sel = 0;
     this.lines = new Map(); this.points = new Map(); this.painters = []; this.pulse = false; this.lastTouch = 0; this.quality = 1;
     this.on = {}; this.time = 0; this.lock = /[?&]hq/.test(location.search);
     this.pg = this.prog(GLOBE_VS, GLOBE_FS); this.pl = this.prog(LINE_VS, LINE_FS); this.pp = this.prog(PT_VS, PT_FS);
@@ -206,7 +206,7 @@ export class Globe {
   }
   draw() {
     const gl = this.gl, { u } = this.pg; gl.viewport(0, 0, this.cv.width, this.cv.height); gl.disable(gl.BLEND); gl.useProgram(this.pg.p); this.cam(u);
-    gl.uniform3fv(u.sun, this.sun); gl.uniform1f(u.theme, this.theme); gl.uniform1f(u.surfMix, this.surfMix); gl.uniform1f(u.fillOn, this.fillOn); gl.uniform1f(u.borders, this.borders); gl.uniform1f(u.dayNight, this.dayNight);
+    gl.uniform3fv(u.sun, this.sun); gl.uniform1f(u.theme, this.theme); gl.uniform1f(u.lights, this.lights); gl.uniform1f(u.surfMix, this.surfMix); gl.uniform1f(u.fillOn, this.fillOn); gl.uniform1f(u.borders, this.borders); gl.uniform1f(u.dayNight, this.dayNight);
     gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
     gl.uniform1f(u.hover, this.hover); gl.uniform1f(u.sel, this.sel);
     ['day', 'night', 'ids', 'glow', 'surf', 'lut'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[k]); gl.uniform1i(u[k], i); });

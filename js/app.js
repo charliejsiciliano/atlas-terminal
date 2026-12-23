@@ -76,7 +76,7 @@ export function bins(a) {
 function nice(x) { if (!x) return 0; const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 1); return Math.round(x / p) * p; }
 export function colorOf(a, v, b) { if (CAT[a.id]) return CAT[a.id][catKey(a.id, v)][1]; let i = b.cut.findIndex(c => v < c); if (i < 0) i = b.cut.length; const n = b.ramp.length; return b.ramp[b.cut.length >= n - 1 ? i : Math.round(i / b.cut.length * (n - 1))]; }
 export function applyFill() {
-  G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
+  G.lights = S.mode ? .38 : 1; G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
   if (S.mode === 'stocks') { for (const [iso, c] of S.stock || []) set(iso, c, 200); on = S.stock ? 1 : 0; }
   else if (S.mode === 'events') on = 0;
   else {

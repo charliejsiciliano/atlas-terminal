@@ -64,6 +64,7 @@ def gazetteer():
         if iso not in WORLD[k] or WORLD[k][iso][2] < p: WORLD[k][iso] = (lo, la, p, n)
 
 def place_us(city, st): return US.get((norm(city), st))
+MOVED = {'XOM': 'Spring, Texas'}  # where the company list is out of date
 HQ = {'Tysons Corner, Virginia': [-77.231, 38.919, 'USA'], 'Upper Macungie Township, Pennsylvania': [-75.62, 40.57, 'USA'], 'Washington County, Oregon': [-122.829, 45.509, 'USA'], 'Miami-Dade County, Florida': [-80.31, 25.78, 'USA'], 'Worsley, United Kingdom': [-2.38, 53.5, 'GBR'], 'Mayfield Village, Ohio': [-81.44, 41.55, 'USA']}
 def locate(txt):  # "Dublin, Ireland" or "Bentonville, Arkansas" -> [lon, lat, iso]
     if txt in HQ: return HQ[txt]
@@ -354,7 +355,7 @@ def main():
     for x in sp:
         t, d, p = x['t'], comp[x['t']], OUT / f'{x["t"]}.json'; old = json.loads(p.read_text(encoding='utf-8')) if p.exists() else {}
         ys = d['years']; r = res.get(t); L = ys[sorted(ys)[-1]] if ys else {}
-        o = {'t': t, 'n': d['name'], 'cik': d['cik'], 'sector': d['sector'], 'sub': d['sub'], 'hq': d['hq'], 'll': locate(d['hq']), 'founded': d.get('founded'), 'added': d.get('added'), 'ex': (d['sec'].get('exchanges') or [''])[0], 'about': d.get('profile', {}).get('summary', ''), 'wiki': d.get('profile', {}).get('url'),
+        o = {'t': t, 'n': d['name'], 'cik': d['cik'], 'sector': d['sector'], 'sub': d['sub'], 'hq': MOVED.get(t, d['hq']), 'll': locate(MOVED.get(t, d['hq'])), 'founded': d.get('founded'), 'added': d.get('added'), 'ex': ((d.get('sec') or {}).get('exchanges') or [''])[0], 'about': (d.get('profile') or {}).get('summary', ''), 'wiki': (d.get('profile') or {}).get('url'),
              'read': bool(r) or old.get('read'), 'fin': {y: [v.get(k) for k in ('rev', 'ni', 'gp', 'rd', 'fcf', 'ta', 'tl')] for y, v in ys.items() if int(y) >= 2009}}
         for k in ('filed', 'end', 'url', 'places', 'emp', 'geo', 'subs', 'named'): o[k] = (r or {}).get(k) if r else old.get(k)
         if o.get('named') and r: o['named'] = [n[:4] for n in o['named']]

@@ -54,7 +54,12 @@ export function bars(el, rows, { unit, name, onpick } = {}) {
   }, name, () => [['Country', name], ...rows.map(r => [r.name, r.v])]);
 }
 export function columns(el, xs, ys, { yfmt = String, color = PAL[0], hot = -1, hotColor = PAL[1] } = {}) {
-  mount(el, (box, W, H) => { const m = Math.max(...ys) * 1.12, bw = Math.min(46, (W - 20) / xs.length - 8), X = i => 10 + (i + .5) * (W - 20) / xs.length, Y = v => H - 24 - v / m * (H - 44); box.innerHTML = `<svg width="${W}" height="${H}" role="img">${xs.map((x, i) => `<rect x="${X(i) - bw / 2}" y="${Y(ys[i])}" width="${bw}" height="${H - 24 - Y(ys[i])}" rx="4" fill="${i === hot ? hotColor : color}"/><rect x="${X(i) - bw / 2}" y="${H - 30}" width="${bw}" height="6" fill="${i === hot ? hotColor : color}"/><text x="${X(i)}" y="${Y(ys[i]) - 6}" text-anchor="middle" fill="${INK}" font-family="${FONT}" font-size="13" font-weight="600">${esc(yfmt(ys[i]))}</text>${T(X(i), H - 7, x, 'text-anchor="middle"')}`).join('')}</svg>`; });
+  mount(el, (box, W, H) => {
+    const lo = Math.min(0, ...ys), hi = Math.max(0, ...ys) || 1, pad = lo < 0 ? 20 : 0, st = (W - 20) / xs.length, bw = Math.min(46, st - 8), X = i => 10 + (i + .5) * st, Y = v => H - 24 - pad - (v - lo) / (hi - lo) * (H - 46 - pad), z = Y(0);
+    const all = st > 50, mx = ys.indexOf(Math.max(...ys)), mn = ys.indexOf(Math.min(...ys)), lab = i => all || i === ys.length - 1 || (i === mx && i !== ys.length - 2) || (lo < 0 && i === mn && i !== ys.length - 2);
+    box.innerHTML = `<svg width="${W}" height="${H}" role="img"><line x1="10" x2="${W - 10}" y1="${z}" y2="${z}" stroke="rgba(160,185,210,.35)"/>${xs.map((x, i) => { const v = ys[i], y = Math.min(z, Y(v)), h = Math.max(1, Math.abs(Y(v) - z)), c = i === hot ? hotColor : color, q = Math.min(5, h); return `<g data-i="${i}"><rect x="${X(i) - st / 2}" y="0" width="${st}" height="${H}" fill="transparent"/><rect x="${X(i) - bw / 2}" y="${y}" width="${bw}" height="${h}" rx="${Math.min(4, h / 2)}" fill="${c}"/><rect x="${X(i) - bw / 2}" y="${v < 0 ? z : z - q}" width="${bw}" height="${q}" fill="${c}"/>${lab(i) ? `<text x="${X(i)}" y="${v < 0 ? y + h + 14 : y - 6}" text-anchor="middle" fill="${INK}" font-family="${FONT}" font-size="13" font-weight="600">${esc(yfmt(v))}</text>` : ''}${st > 34 || (xs.length - 1 - i) % 2 === 0 ? T(X(i), H - 5, x, 'text-anchor="middle"') : ''}</g>`; }).join('')}</svg>`;
+    box.firstChild.onpointermove = e => { const g = e.target.closest('g[data-i]'); if (g) showTip(`<b>${esc(String(xs[g.dataset.i]))}</b><div><em>${esc(yfmt(ys[g.dataset.i]))}</em></div>`, e.clientX, e.clientY); }; box.firstChild.onpointerleave = hideTip;
+  });
 }
 // pts: [{id,name,x,y,size,color}]
 export function scatter(el, P, { ux, uy, lx, ly, logx, logy, name, onpick }) {
