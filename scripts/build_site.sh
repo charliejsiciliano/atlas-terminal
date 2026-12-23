@@ -2,7 +2,7 @@
 # Builds the finished site into _site. GitHub runs this now. Cloudflare can run the same line: bash scripts/build_site.sh
 set -euo pipefail; cd "$(dirname "$0")/.."
 export V="${V:-$(git rev-parse --short HEAD)}"
-rm -rf _site; mkdir _site; cp -r index.html manifest.webmanifest css js fonts geo tex data snd icons _site/; touch _site/.nojekyll
+rm -rf _site; mkdir _site; cp -r index.html manifest.webmanifest css js fonts geo tex data snd icons _headers _site/; touch _site/.nojekyll
 ( cd _site
   sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#" js/*.js
   sed -i -E "s#(css/app\.css|js/app\.js)\"#\1?v=$V\"#" index.html

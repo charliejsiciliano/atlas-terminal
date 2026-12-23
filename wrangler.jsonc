@@ -1,0 +1,11 @@
+{
+  // Cloudflare settings. Build command: bash scripts/build_site.sh   Deploy command: npx wrangler deploy
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "atlas-terminal",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./_site", "not_found_handling": "404-page" },
+  "routes": [
+    { "pattern": "atlasterminalapp.com", "custom_domain": true },
+    { "pattern": "www.atlasterminalapp.com", "custom_domain": true }
+  ]
+}

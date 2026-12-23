@@ -2,7 +2,7 @@
 // Usage: node scripts/pages.mjs <site folder>. Runs after the release is stamped. cards.py then draws the preview pictures.
 import { readFileSync as rd, writeFileSync as wr, mkdirSync, mkdtempSync, existsSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os'; import { join, dirname } from 'node:path'; import { pathToFileURL } from 'node:url';
-const out = process.argv[2], conf = JSON.parse(rd('site.json')), URL0 = conf.url.replace(/\/?$/, '/'), BASE = new URL(URL0).pathname, V = process.env.V || 'dev';
+const out = process.argv[2], conf = JSON.parse(rd('site.json')), URL0 = (process.env.SITE_URL || conf.url).replace(/\/?$/, '/'), BASE = new URL(URL0).pathname, V = process.env.V || 'dev';
 const json = p => JSON.parse(rd(p.split('?')[0]));
 globalThis.fetch = async p => ({ ok: true, json: async () => json(p) }); // the site's own code does the reading, ranking and formatting
 const T = mkdtempSync(join(tmpdir(), 'atlas-')); for (const f of ['data', 'colors']) wr(join(T, f + '.mjs'), rd(`js/${f}.js`, 'utf8').replace(/from '\.\/([a-z]+)\.js'/g, "from './$1.mjs'"));
