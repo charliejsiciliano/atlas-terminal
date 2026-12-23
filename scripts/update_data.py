@@ -116,7 +116,8 @@ def wiki_values(m, old):
 RT = ['AAA', 'AA+', 'AA', 'AA-', 'A+', 'A', 'A-', 'BBB+', 'BBB', 'BBB-', 'BB+', 'BB', 'BB-', 'B+', 'B', 'B-', 'CCC+', 'CCC', 'CCC-', 'CC', 'C', 'SD', 'D']
 
 
-WARS = {'Russia and Ukraine': 'russo-ukrainian', 'Insurgencies in the Sahel': 'sahel', 'Civil war in Sudan': 'sudanese', 'Yemen and the Red Sea': 'yemeni', 'Israel, Gaza and Iran-linked wars': 'israeli', 'Civil war in Myanmar': 'myanmar', 'Somalia and al-Shabaab': 'somali', 'Conflicts in Ethiopia': 'ethiopian', 'Cartel violence in Mexico': 'mexican', 'Afghanistan and Pakistan': 'afghan', 'Eastern DR Congo': 'congolese', 'Civil conflicts in Nigeria': 'nigeria', 'Gang war in Ecuador': 'ecuador', 'Gang violence in Haiti': 'haiti', 'Insurgencies in Pakistan': 'insurgencies in pakistan', 'Armed groups in Colombia': 'colombian', 'Instability in Syria': 'syrian', 'Conflicts in Cameroon': 'cameroon', 'Central African Republic': 'central african republic', 'Unrest in Venezuela': 'venezuela'}
+WARS = {'Russia and Ukraine': 'russo-ukrainian', 'Insurgencies in the Sahel': 'sahel', 'Civil war in Sudan': 'sudanese', 'Yemen and the Red Sea': 'yemeni', 'Israel, Gaza and Iran-linked wars': 'israeli', 'Civil war in Myanmar': 'myanmar', 'Somalia and al-Shabaab': 'somali', 'Conflicts in Ethiopia': 'ethiopian', 'Cartel violence in Mexico': 'mexican', 'Afghanistan and Pakistan': 'afghan', 'Eastern DR Congo': 'congolese', 'Civil conflicts in Nigeria': 'nigeria', 'Gang war in Ecuador': 'ecuador', 'Gang violence in Haiti': 'haiti', 'Insurgencies in Pakistan': 'insurgencies in pakistan', 'Armed groups in Colombia': 'colombian', 'Instability in Syria': 'syrian', 'Conflicts in Cameroon': 'cameroon', 'Central African Republic': 'central african republic', 'Unrest in Venezuela': 'venezuela', 'Iran war and insurgencies': 'insurgencies in iran'}
+AT = {'kashmir': (75.5, 34.2), 'papua conflict': (137.5, -4), 'cabo delgado': (39.4, -12.3), 'syria': (38.5, 35)}  # better spots than the middle of the country
 def conflicts():
     """Every armed conflict with 100 or more deaths this year, straight from Wikipedia's list."""
     p = ROOT / 'x' / 'conflicts.json'; d = json.loads(p.read_text(encoding='utf-8')); spot = {k: next((w for w in d['war'] if w[0] == n), None) for n, k in WARS.items()}; nice_name = {k: n for n, k in WARS.items()}
@@ -132,14 +133,14 @@ def conflicts():
                 num = re.search(r'\d[\d,]*', plain(r[-col])) if len(r) >= 6 else None
                 if not num or int(num[0].replace(',', '')) < 100: continue
                 n = int(num[0].replace(',', '')); links = [plain(x) for x in re.findall(r'(?is)<a [^>]*>(.*?)</a>', r[1])]; first = next((x for x in links if len(x) > 3), plain(r[1])[:60]); low = plain(r[1]).lower()
-                key = next((k for k in WARS.values() if k in first.lower() and k not in used), None) or next((k for k in WARS.values() if low.startswith(k) and k not in used), None)
+                key = next((k for k in WARS.values() if k in first.lower() and k not in used), None) or next((k for k in WARS.values() if k in low[:46] and k not in used), None)
                 where = []
                 for x in [plain(x) for x in re.findall(r'(?is)<a [^>]*>(.*?)</a>', r[3])]:
                     i = isos(x)
                     if i and i[0] in lab and i[0] not in where: where.append(i[0])
                 if not where: continue
                 old = spot.get(key) if key else None; used.add(key) if key else None; places = [lab[i][0] for i in where]; txt = ', '.join(places[:4]) + (' and others' if len(places) > 4 else '')
-                start = re.search(r'\d{4}', plain(r[0])); out.append([nice_name[key] if key else first, *(old[1:3] if old else lab[where[0]][1]), n, int(start[0]) if start else None, txt])
+                start = re.search(r'\d{4}', plain(r[0])); out.append([nice_name[key] if key else first, *(old[1:3] if old else next((v for k, v in AT.items() if k in first.lower()), lab[where[0]][1])), n, int(start[0]) if start else None, txt])
         if len(out) >= 12: war, year = sorted(out, key=lambda w: -w[3]), y; break
     if len(war) < 12: raise ValueError(f'only {len(war)} conflicts read')
     write(p, {'war': war, 'asof': datetime.date.today().strftime('%-d %B %Y'), 'year': str(year), 'src': d['src']}); print('conflicts updated', len(war))

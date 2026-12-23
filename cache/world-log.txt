@@ -56,5 +56,5 @@ fossil          209 countries, 1985 to 2025
 co2             213 countries, 1960 to 2025
 co2pc           212 countries, 1960 to 2025
 containers      168 countries, 2005 to 2024
-conflicts updated 19
+conflicts updated 32
 58 series refreshed, 0 left as they were

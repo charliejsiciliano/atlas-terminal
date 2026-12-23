@@ -12,12 +12,12 @@ No build step and no libraries. To run it on your own computer:
 
 | What | When | From |
 |---|---|---|
-| World events, earthquakes, storms | Live, every 5 minutes while Events is open | Wikipedia Current Events, USGS, NASA EONET |
+| World events, the "In depth" story, earthquakes, storms | Live, every 5 minutes while Events is open | Wikipedia Current Events, USGS, NASA EONET |
 | Stock prices and company news | Live | TradingView embeds |
 | Country statistics, rates, ratings, debt, conflict counts | Mondays | World Bank, Our World in Data, IMF, Wikipedia |
 | Company sites, sales by place, partners, staff | Mondays, when a new annual report is out | SEC 10-K filings, EPA, Wikidata, Follow the Money |
 
-Updated by hand: store locations (see below), alliances, undersea cables, the "In depth" Hormuz story, and Nvidia's chip-making route.
+Store locations refresh once a month. Still updated by hand: alliances, undersea cables and the oil chokepoint volumes.
 
 ## Settings the repository needs
 
@@ -54,6 +54,6 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 
 ## Data and credits
 
-World Bank WDI (CC BY 4.0). Our World in Data (CC BY 4.0). V-Dem v16. CIA World Factbook (public domain). IMF WEO. Central banks and S&P via Wikipedia (CC BY-SA). Wikipedia Current Events (CC BY-SA). USGS and NASA EONET (public domain). SEC EDGAR and EPA Toxics Release Inventory (public domain). Wikidata (CC0). OpenStreetMap contributors (ODbL). TradingView widgets. Natural Earth (public domain). NASA Blue Marble and night lights (public domain). Köppen-Geiger grid via kgcpy. WRI Global Power Plant Database (CC BY 4.0). OurAirports (public domain). Countries States Cities Database (ODbL). Tectonic plates: Bird 2003, digitized by Hugo Ahlenius (ODC-BY). Shipping lanes: newzealandpaul/Shipping-Lanes, from a CIA map. US EIA. Council on Foreign Relations.
+World Bank WDI (CC BY 4.0). Our World in Data (CC BY 4.0). V-Dem v16. CIA World Factbook (public domain). IMF WEO. Central banks and S&P via Wikipedia (CC BY-SA). Wikipedia Current Events (CC BY-SA). USGS and NASA EONET (public domain). SEC EDGAR and EPA Toxics Release Inventory (public domain). Wikidata (CC0). OpenStreetMap contributors (ODbL). TradingView widgets. Natural Earth (public domain). NASA Blue Marble and night lights (public domain). Köppen-Geiger grid via kgcpy. WRI Global Power Plant Database (CC BY 4.0). OurAirports (public domain). Countries States Cities Database (ODbL). Tectonic plates: Bird 2003, digitized by Hugo Ahlenius (ODC-BY). Shipping lanes: newzealandpaul/Shipping-Lanes, from a CIA map. US EIA.
 
 For learning, not investment advice.

@@ -16,19 +16,19 @@ export function syncWeb() { // hidden while a panel is open, back when it closes
   const v = showing(); for (const k of ['trade', 'co']) { const l = G.lines.get('web' + k); if (l) l.show = v && web[k]; } if (!v) hotOff(); G.lights = S.mode ? .38 : v ? .42 : 1; G.dirty = true;
 }
 function hotOff() { W.hot = 0; G.removeLines('wh1'); G.removeLines('wh2'); }
-export function drawWeb() {
-  const el = $('#web'); el.classList.toggle('on', web.on); el.innerHTML = web.on ? `<button data-wk="trade" class="${web.trade ? 'on' : ''}" aria-pressed="${web.trade}" style="--c:#40a8ff"><i></i><span>Trade<span class="lg"> between countries</span></span></button><button data-wk="co" class="${web.co ? 'on' : ''}" aria-pressed="${web.co}" style="--c:#ffa833"><i></i><span>S&P 500<span class="lg"> companies</span></span></button><button class="i" data-winfo aria-label="What are these lines?">i</button><button class="wx" data-web aria-label="Turn connections off">×</button>` : '<button data-web>Show connections</button>';
+export function webBox() { // the block at the top of Settings
+  const row = (k, n, d, c) => `<button class="wk ${web[k] ? 'on' : ''}" data-wk="${k}" role="switch" aria-checked="${web[k]}" style="--c:${c}"><i></i><span>${n}<small>${d}</small></span></button>`;
+  return `<div class="wbox ${web.on ? 'on' : ''}"><button class="sw2 ${web.on ? 'on' : ''}" data-web role="switch" aria-checked="${web.on}"><span><b>Show connections</b><small>Trade and company lines all over the globe</small></span><i></i></button>${web.on ? `<div class="wks">${row('trade', 'Trade between countries', 'Each country\'s top 5 buyers and sellers. Light moves from seller to buyer.', '#40a8ff')}${row('co', 'S&P 500 companies', 'Headquarters to their 3 main foreign countries by legal entities, plus named suppliers and customers.', '#ffa833')}</div><p>${matchMedia('(hover:hover)').matches ? 'Point at a country to light up only its lines.' : 'Tap a country to open it. The lines come back when you close it.'}</p>` : ''}</div>`;
 }
 export async function toggleWeb() {
-  web.on = !web.on; drawWeb(); say(web.on ? 'web' : 'off'); $('#hint').style.opacity = 0;
+  web.on = !web.on; say(web.on ? 'web' : 'off'); $('#hint').style.opacity = 0;
   if (!web.on) { for (const k of ['webtrade', 'webco']) G.removeLines(k); return syncWeb(); }
-  try { await build(); } catch { web.on = false; W.trade = null; drawWeb(); syncWeb(); return; } if (!web.on) return;
+  try { await build(); } catch { web.on = false; W.trade = null; syncWeb(); return; } if (!web.on) return;
   const thin = () => innerWidth > 760 ? 1 : .6, dim = c => () => [...c, W.hot ? .09 : innerWidth > 760 ? .5 : .34]; G.addLines('webtrade', W.trade.map(x => x.s), { raw: 1, color: dim(COL.trade), width: thin, flow: 1, phase: 1, z: 6 }); G.addLines('webco', W.co.map(x => x.s), { raw: 1, color: dim(COL.co), width: thin, flow: 1, phase: 1, z: 7 }); syncWeb();
   if (G.alt < 9) G.flyTo(G.lon, 20, G.homeAlt() * 1.16, 1500); setTimeout(() => { if (web.on && S.view.autospin && !G.drag) G.spin = true; }, 1600);
 }
-export function webKey(k) { web[k] = !web[k]; say(web[k] ? 'on' : 'off'); if (W.hot) hotOff(); drawWeb(); syncWeb(); }
+export function webKey(k) { web[k] = !web[k]; say(web[k] ? 'on' : 'off'); if (W.hot) hotOff(); syncWeb(); }
 export function webHover(iso) { // light up one country's lines; returns its tooltip
   if (!showing() || !W.trade) return null; if (iso !== W.hot) { hotOff(); if (iso) { const m = x => x.a === iso || x.b === iso, t = web.trade ? W.trade.filter(m) : [], c = web.co ? W.co.filter(m) : []; W.hot = iso; W.n = [t.length, new Set(c.map(x => x.t)).size]; if (t.length) G.addLines('wh1', t.map(x => x.s), { raw: 1, color: [...COL.trade, 1], width: 1.7, flow: 1, phase: 1, z: 8 }); if (c.length) G.addLines('wh2', c.map(x => x.s), { raw: 1, color: [...COL.co, .8], width: 1.3, flow: 1, phase: 1, z: 9 }); } G.dirty = true; }
   if (!iso) return null; const c = DB.by[iso], p = (c.xp || []).slice(0, 3).map(x => DB.by[x[0]]?.n).filter(Boolean); return `<b>${esc(c.n)}</b>${web.trade ? `<div>Main trade links <em>${W.n[0]}</em></div>` : ''}${web.co && W.n[1] ? `<div>S&P 500 companies linked <em>${W.n[1]}</em></div>` : ''}${web.trade && p.length ? `<small>Sells most to ${esc(p.join(', '))}</small>` : ''}`;
 }
-export const WEBINFO = '<b>What the lines show</b><div>Blue: each country\'s top 5 buyers and sellers. Light moves from seller to buyer.</div><div>Orange: S&P 500 companies, from headquarters to the 3 foreign countries where they have the most legal entities, plus the suppliers and customers they name.</div><small>Point at a country to light up its lines.</small>';

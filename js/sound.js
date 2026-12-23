@@ -1,4 +1,4 @@
-// Interface sounds, made on the spot with Web Audio. No audio files.
+// Interface sounds, made in the browser. Safari gets them as short clips in a normal audio player, because it often keeps Web Audio silent.
 let ctx = null, out = null, on = true, amb = false, hum = null, next = null, lastFly = 0;
 try { on = localStorage.getItem('atlas-sound') !== '0'; amb = localStorage.getItem('atlas-amb') === '1'; } catch { }
 const keep = (k, v) => { try { localStorage.setItem(k, v ? '1' : '0'); } catch { } };
@@ -18,16 +18,31 @@ export const SFX = {
 };
 const RANK = ['tick', 'off', 'on', 'close', 'open', 'news', 'web'];
 function wake() { // must run inside a click or key press, or the browser keeps the sound off
-  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; ctx = new A({ latencyHint: 'interactive' }); const k = ctx.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; out = ctx.createGain(); out.gain.value = 2.6; out.connect(k).connect(ctx.destination); }
+  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; ctx = new A({ latencyHint: 'interactive' }); try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { } const k = ctx.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; out = ctx.createGain(); out.gain.value = 2.6; out.connect(k).connect(ctx.destination); }
   if (ctx.state !== 'running') { ctx.resume().catch(() => { }); const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } return true; // the silent blip unlocks Safari
 }
 function run(f) { if (!wake()) return; if (ctx.state === 'running') return f(ctx.currentTime + .01); const t0 = performance.now(); ctx.resume().then(() => { if (performance.now() - t0 < 600) f(ctx.currentTime + .02); }).catch(() => { }); }
-let used = false; const touch = () => { used = true; if (on || amb) wake(); if (amb && !hum) ambient(true, true); };
-for (const e of ['pointerdown', 'mousedown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, touch, { capture: true, passive: true }); // browsers disagree on which of these counts
-export function say(k) { // one sound per action, the most important one wins
-  if (!on || !used) return; if (next) { if (RANK.indexOf(k) > RANK.indexOf(next)) next = k; return; } next = k; queueMicrotask(() => setTimeout(() => { const q = next; next = null; if (on) run(t => SFX[q](ctx, out, t)); }, 0));
+const UA = navigator.userAgent, SAFARI = /iP(hone|ad|od)/.test(UA) || (/Safari/.test(UA) && !/Chrom(e|ium)|Android|Edg/.test(UA)); let clips = null, unlocked = false, why = '';
+function wav(d, rate) { const b = new DataView(new ArrayBuffer(44 + d.length * 2)), w = (o, t) => [...t].forEach((x, i) => b.setUint8(o + i, x.charCodeAt(0))); w(0, 'RIFF'); b.setUint32(4, 36 + d.length * 2, true); w(8, 'WAVEfmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, rate, true); b.setUint32(28, rate * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, d.length * 2, true); d.forEach((v, i) => b.setInt16(44 + i * 2, Math.max(-1, Math.min(1, v)) * 32767, true)); return URL.createObjectURL(new Blob([b.buffer], { type: 'audio/wav' })); }
+async function record() { // turn every sound into a clip once, when the page opens
+  const O = window.OfflineAudioContext || window.webkitOfflineAudioContext, len = { tick: .15, on: .35, off: .35, open: .6, close: .4, news: .75, web: 1.8, fly: 1.4 }, got = {}; for (const k in SFX) { const c = new O(1, Math.ceil(44100 * len[k]), 44100), g = c.createGain(); g.gain.value = 1; g.connect(c.destination); SFX[k](c, g, .01); const d = (await c.startRendering()).getChannelData(0), top = d.reduce((m, v) => Math.max(m, Math.abs(v)), 0) || 1, up = (k === 'fly' ? .4 : k === 'tick' ? .5 : .7) / top; const u = wav(d.map(v => v * up), 44100); got[k] = { i: 0, a: [new Audio(u), new Audio(u)] }; got[k].a.forEach(x => { x.preload = 'auto'; }); } clips = got;
 }
-export function whoosh(ms) { const n = performance.now(); if (!on || !used || ms < 700 || n - lastFly < 350) return; lastFly = n; run(t => SFX.fly(ctx, out, t, Math.min(1.7, ms / 1000))); }
+if (SAFARI) record().catch(e => { why = String(e?.name || e); });
+function unlock() { if (unlocked || !clips) return; unlocked = true; for (const k in clips) clips[k].a.forEach(x => x.load()); } // a click gives these players permission for the rest of the visit
+const synth = (k, s) => run(t => SFX[k](ctx, out, t, s));
+function emit(k, s) { // returns whether it really started
+  if (!clips) { synth(k, s); return new Promise(r => setTimeout(() => r(ctx?.state === 'running' ? '' : 'blocked'), 350)); } const q = clips[k], x = q.a[q.i ^= 1]; try { x.currentTime = 0; } catch { } return x.play().then(() => why = '', e => { why = e.name; if (e.name !== 'AbortError') synth(k, s); return why; });
+}
+let used = false; const touch = () => { used = true; if (on) unlock(); if (amb || (on && !SAFARI)) wake(); if (amb && !hum) ambient(true, true); };
+for (const e of ['pointerdown', 'mousedown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, e === 'pointerdown' ? () => { used = true; } : touch, { capture: true, passive: true }); // browsers disagree on which of these counts
+export function say(k) { // one sound per action, the most important one wins
+  if (!on || !used) return; if (next) { if (RANK.indexOf(k) > RANK.indexOf(next)) next = k; return; } next = k; setTimeout(() => { const q = next; next = null; if (on) emit(q); }, 0);
+}
+export function whoosh(ms) { const n = performance.now(); if (!on || !used || ms < 700 || n - lastFly < 350) return; lastFly = n; emit('fly', Math.min(1.7, ms / 1000)); }
+export async function testSound() { // plays the long chord and explains what happened
+  unlock(); const e = await emit('web'); return !e ? 'It played. If you heard nothing, this tab or your device is muted.' : /NotAllowed|blocked/.test(e) ? `Your browser blocked it.${SAFARI ? ' In Safari on a Mac, open Safari, Settings, Websites, Auto-Play and allow this site.' : ' Allow sound for this site in the browser settings.'}` : `It could not play (${e}).`;
+}
+export const clipsReady = () => clips;
 export const probe = () => { if (!ctx) return null; const a = ctx.createAnalyser(); a.fftSize = 2048; out.connect(a); return { state: () => ctx.state, peak: () => { const d = new Float32Array(2048); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); } }; };
 export const soundOn = () => on, ambOn = () => amb;
 export function setSound(v) { on = v; keep('atlas-sound', v); if (v) say('on'); }
