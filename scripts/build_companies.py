@@ -357,6 +357,11 @@ def main():
         dump(p, o); g = (o.get('geo') or {}).get('rev')
         idx.append([t, d['name'], d['sector'], d['sub'], o.get('ll', [None, None, None])[:3], L.get('rev'), L.get('ni'), len(o.get('places', [])) + len(o.get('fac', [])) + len(o.get('wd', [])), 1 if g else 0, len(o.get('named', []))])
     dump(X / 'companies.json', idx); dump(X / 'partners.json', {k: v for k, v in ali['where'].items()})
+    links, live = collections.defaultdict(dict), {i[0] for i in idx}  # who names whom, seen from the other side
+    for i in idx:
+        for n in json.loads((OUT / f'{i[0]}.json').read_text(encoding='utf-8')).get('named', []):
+            if n[0] in live: links[n[0]][(i[0], 'cus' if n[1] == 'sup' else 'sup')] = 1
+    dump(X / 'links.json', {k: [list(x) for x in v] for k, v in sorted(links.items())})
     n = len(idx); log(f'{n} companies. HQ placed {sum(1 for i in idx if i[4][0] is not None)}, with sites {sum(1 for i in idx if i[7])}, revenue by place {sum(i[8] for i in idx)}, named partners {sum(1 for i in idx if i[9])}')
     ev = [[t, *n] for t, r in res.items() if r for n in r.get('named', [])]
     (ROOT / 'cache').mkdir(exist_ok=True); (ROOT / 'cache/named.tsv').write_text('\n'.join('\t'.join(map(str, e)).replace('\n', ' ') for e in ev), encoding='utf-8'); (ROOT / 'cache/log.txt').write_text('\n'.join(LOG), encoding='utf-8')

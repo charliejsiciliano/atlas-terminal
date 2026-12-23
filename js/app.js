@@ -2,7 +2,9 @@ import { Globe, arc, path, xyz, wrap } from './globe.js';
 import { $, esc, load, DB, boot, decode, allLines, innerLines, outline, hit, fmt, val, series, pts, at, REGIME, RT, big } from './data.js';
 import { PAL, line, showTip, hideTip } from './charts.js';
 import { openCompare } from './compare.js';
-import { openEvents, openStocks, openAbout } from './demos.js';
+import { openAbout } from './about.js';
+import { openEvents } from './events.js';
+import { openStocks, openCompany, searchCompanies } from './stocks.js';
 
 export const RAMP = {
   economy: ['#123a73', '#1757ac', '#2370cd', '#338ced', '#6aabf1', '#9dc8f7', '#bddafb'], people: ['#3b2a78', '#4f3aa0', '#6a4fc6', '#8469de', '#a18cec', '#bfb0f5', '#d6cdf9'],
@@ -28,7 +30,7 @@ const OV = [ // things drawn on top of the globe
 ];
 const FUELC = ['#8b939c', '#e76624', '#c2443f', '#e24d8b', '#338ced', '#35c2ae', '#f2c230', '#9887ef'];
 const EDGE = ['#ffd75e', '#ff7ab8', '#8dffb8', '#ffffff', '#ff9d5c'];
-export const S = { act: [], view: { borders: 1, states: 1, labels: 1, daynight: 1, disputed: 0, autospin: 1 }, sel: null, st: null, mode: null, cmp: ['USA', 'CHN', 'DEU', 'IND'], hits: [] };
+export const S = { act: [], view: { borders: 1, states: 1, labels: 1, daynight: 1, disputed: 0, autospin: 1 }, sel: null, st: null, mode: null, keep: {}, cmp: ['USA', 'CHN', 'DEU', 'IND'], hits: [] };
 export let G; let states = null, cities = null, stLoading = false, hover = null, X = {};
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16)), rgba = (h, a = 1) => [...rgb(h).map(v => v / 255), a];
 const accent = () => S.term ? [1, .62, .18] : [.55, .79, 1];
@@ -73,9 +75,9 @@ export function bins(a) {
 }
 function nice(x) { if (!x) return 0; const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 1); return Math.round(x / p) * p; }
 export function colorOf(a, v, b) { if (CAT[a.id]) return CAT[a.id][catKey(a.id, v)][1]; let i = b.cut.findIndex(c => v < c); if (i < 0) i = b.cut.length; const n = b.ramp.length; return b.ramp[b.cut.length >= n - 1 ? i : Math.round(i / b.cut.length * (n - 1))]; }
-function applyFill() {
+export function applyFill() {
   G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
-  if (S.mode === 'stocks' && S.stock) { for (const [iso, c] of S.stock) set(iso, c, 200); on = 1; }
+  if (S.mode === 'stocks') { for (const [iso, c] of S.stock || []) set(iso, c, 200); on = S.stock ? 1 : 0; }
   else if (S.mode === 'events') on = 0;
   else {
     const gs = S.act.filter(a => kind(a.id) === 'group'), f = dataActs()[0];
@@ -151,7 +153,7 @@ function pick(x, y) { const ll = G.unproject(x, y); if (!ll) return null; let f 
 const hot = (x, y, q) => { let b = null, bd = 1e9; for (const h of S.hits) { if (!!h.quiet !== !!q) continue; const d = Math.hypot(h.x - x, h.y - y); if (d < h.r + 3 && d < bd) { bd = d; b = h; } } return b; };
 function near(x, y) { // closest plant, airport or port
   let b = null, bd = 9; const scan = (a, f) => { for (const p of a) { const q = xyz(p[1], p[2]); if (q[0] * G.D[0] + q[1] * G.D[1] + q[2] * G.D[2] < 1 / G.dist) continue; const s = G.project(q), d = Math.hypot(s[0] - x, s[1] - y); if (d < bd) { bd = d; b = f(p); } } };
-  if (S.mode) return null; if (G.points.has('plants')) scan(X.plants.d, p => `<b>${esc(p[0])}</b><div>${X.plants.fuel[p[3]]} <em>${p[4].toLocaleString()} MW</em></div><small>${esc(nm(p[5]))}</small>`); if (G.points.has('airports')) scan(X.airports, p => `<b>${esc(p[0])}</b><small>${esc([p[3], p[4], nm(p[5])].filter(Boolean).join(', '))}</small>`); if (G.points.has('ports')) scan(X.ports, p => `<b>Port of ${esc(p[0])}</b>`); return b;
+  if (S.mode) { if (S.tips) scan(S.tips, p => p[0]); return b; } if (G.points.has('plants')) scan(X.plants.d, p => `<b>${esc(p[0])}</b><div>${X.plants.fuel[p[3]]} <em>${p[4].toLocaleString()} MW</em></div><small>${esc(nm(p[5]))}</small>`); if (G.points.has('airports')) scan(X.airports, p => `<b>${esc(p[0])}</b><small>${esc([p[3], p[4], nm(p[5])].filter(Boolean).join(', '))}</small>`); if (G.points.has('ports')) scan(X.ports, p => `<b>Port of ${esc(p[0])}</b>`); return b;
 }
 let ht = 0;
 function onHover(x, y, e) {
@@ -167,7 +169,7 @@ function onClick(x, y, e) {
 // ------------------------------------------------ side panel
 export function panel(html) { $('#hint').style.opacity = 0; const p = $('#panel'); p.innerHTML = html; document.body.classList.add('open'); offset(); p.querySelector('.pb')?.scrollTo(0, 0); }
 function offset() { const o = document.body.classList.contains('open'), m = innerWidth <= 760; G.setOffset(o && !m ? -200 : 0, o && m ? innerHeight * .25 : 0); }
-export function closePanel(keep) { document.body.classList.remove('open'); if (S.mode) { S.mode = S.pins = S.stock = null; for (const k of ['demo', 'demo2']) G.removeLines(k); G.pulse = S.act.some(a => a.id === 'conflicts'); applyFill(); } S.sel = S.st = null; G.sel = 0; G.removeLines('sel'); G.removeLines('trx'); G.removeLines('trm'); offset(); drawLegend(); mark(); G.lastTouch = performance.now(); }
+export function closePanel(keep) { document.body.classList.remove('open'); if (S.mode) { S.mode = S.pins = S.stock = S.tips = S.co = null; $('#panel').onclick = null; clearTimeout(S.timer); for (const k of [...G.lines.keys()]) if (k.startsWith('co')) G.removeLines(k); for (const k of [...G.points.keys()]) if (k.startsWith('co')) G.removePoints(k); if (location.hash) history.replaceState(null, '', location.pathname + location.search); G.pulse = S.act.some(a => a.id === 'conflicts'); applyFill(); } S.sel = S.st = null; G.sel = 0; G.removeLines('sel'); G.removeLines('trx'); G.removeLines('trm'); offset(); drawLegend(); mark(); G.lastTouch = performance.now(); }
 const mark = () => document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === S.mode));
 const head = (t, s) => `<div class="ph"><h2>${esc(t)}</h2><button class="close" data-close aria-label="Close">×</button><p>${s}</p></div>`;
 export { head, mark };
@@ -227,18 +229,23 @@ async function find(q) {
   const sc = n => { n = n.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(' ' + q) ? 2 : n.includes(q) ? 3 : 9; }, A = [];
   for (const c of DB.countries) { const s = c.id.toLowerCase() === q || ({ us: 'USA', uk: 'GBR', uae: 'ARE', america: 'USA', britain: 'GBR' })[q] === c.id ? 0 : sc(c.n); if (s < 9) A.push([s, c.n, 'Country', () => openCountry(c.id), 0]); }
   for (const m of [...DB.ind, ...OV.filter(o => !o.view), ...DB.groups]) { const s = sc(m.name); if (s < 9) A.push([s + .3, m.name, 'Map', () => { if (S.mode) closePanel(); toggle(m.id, true); }, 0]); }
+  for (const c of await searchCompanies(q)) A.push([c[0] + .2, c[1], c[2], () => openCompany(c[2]), 0]);
   let n = 0; for (const t of cities) { const s = sc(t[0]); if (s < 3) { A.push([s + .5, t[0], nm(t[3]), () => openCity(t), n]); if (++n > 40) break; } }
   hl = A.sort((a, b) => a[0] - b[0] || a[4] - b[4]).slice(0, 8); hs = 0; el.hidden = false; el.innerHTML = hl.length ? hl.map((h, i) => `<button data-h="${i}" class="${i ? '' : 'on'}"><span>${esc(h[1])}</span><small>${esc(h[2])}</small></button>`).join('') : '<button disabled>Nothing by that name. Try a country, a big city or a topic like debt.</button>';
 }
 const goHit = i => { const h = hl[i]; if (!h) return; $('#hits').hidden = true; $('#q').value = ''; $('#q').blur(); h[3](); };
 
 // ------------------------------------------------ wiring
-export function go(k) { if (k === 'compare') return openCompare(S.sel); if (k === S.mode) return closePanel(); closePanel(); cat = null; drawTray(); if (k !== 'about') S.mode = k; ({ events: openEvents, stocks: openStocks, about: openAbout })[k](); applyFill(); drawLegend(); mark(); }
+export function go(k) { if (k === 'compare') return openCompare(S.sel); if (k === S.mode && !(k === 'stocks' && S.co)) return closePanel(); closePanel(); cat = null; drawTray(); if (k !== 'about') S.mode = k; ({ events: openEvents, stocks: openStocks, about: openAbout })[k](); applyFill(); drawLegend(); mark(); }
+function settings(open) {
+  const el = $('#set'); el.hidden = !open; $('#gear').setAttribute('aria-expanded', open); $('#gear').classList.toggle('on', open); if (!open) return; const tg = (id, n) => `<button class="sw2 ${S.view[id] ? 'on' : ''}" data-vw="${id}" role="switch" aria-checked="${!!S.view[id]}"><span>${n}</span><i></i></button>`;
+  el.innerHTML = `<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About this site and its data</button>`;
+}
 function wire() {
   document.addEventListener('click', e => {
-    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find')) $('#hits').hidden = true; if (!t) return; const d = t.dataset;
-    if (d.go) go(d.go); else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
-    else if (t.id === 'look') look(!S.term); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
+    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find')) $('#hits').hidden = true; if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset;
+    if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
+    else if (t.id === 'gear') settings($('#set').hidden); else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
     else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } else if ('out' in d) { const c = DB.by[S.sel]; G.flyTo(c.lab[0], c.lab[1], Math.min(2.6, Math.max(.5, G.alt * 2.4))); }
     else if (t.parentNode.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
   });
@@ -248,9 +255,9 @@ function wire() {
   addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) $('#sheet').hidden = true; else if (cat) { cat = null; drawTray(); } else closePanel(); } });
   addEventListener('resize', offset);
   setInterval(() => { G.setSun(); if (S.view.autospin && !G.spin && !S.sel && !S.mode && !cat && $('#sheet').hidden && G.alt > 1.8 && performance.now() - G.lastTouch > 45000) G.spin = true; }, 15000);
-  const hash = () => { const h = location.hash.slice(1); if (['events', 'stocks', 'compare', 'about'].includes(h)) go(h); else if (DB.by[h.toUpperCase()]) openCountry(h.toUpperCase()); }; addEventListener('hashchange', hash); if (location.hash) hash();
+  const hash = () => { const h = location.hash.slice(1); if (['events', 'stocks', 'compare', 'about'].includes(h)) go(h); else if (h.startsWith('stock-')) openCompany(h.slice(6).toUpperCase()); else if (DB.by[h.toUpperCase()]) openCountry(h.toUpperCase()); }; addEventListener('hashchange', hash); if (location.hash) hash();
 }
-function look(term) { S.term = term; document.body.classList.toggle('terminal', term); G.theme = term ? 1 : 0; $('#look').textContent = term ? 'Realistic look' : 'Terminal look'; try { localStorage.setItem('atlas-look', term ? 't' : 'r'); } catch { } if (S.sel) { const f = S.st || DB.shapes[S.sel]; if (f && G.lines.has('sel')) outlineSel(f); } G.dirty = true; }
+function look(term) { S.term = term; document.body.classList.toggle('terminal', term); G.theme = term ? 1 : 0; try { localStorage.setItem('atlas-look', term ? 't' : 'r'); } catch { } if (S.sel) { const f = S.st || DB.shapes[S.sel]; if (f && G.lines.has('sel')) outlineSel(f); } G.dirty = true; }
 
 async function start() {
   const pr = p => document.querySelector('#boot i').style.setProperty('--p', p + '%');
