@@ -1,37 +1,57 @@
 # Atlas Terminal
 
-A globe you can spin, zoom and stack maps on: economy, people, politics, nature and resources. Click a country, state or city for its numbers, and compare up to eight countries.
+Live at https://charliejsiciliano.github.io/atlas-terminal/
 
-No build step and no libraries. Open it through any web server:
+A globe you can spin, zoom and stack maps on. Click a country, state or city for its numbers, compare up to eight countries, follow live world events, and open any S&P 500 company to see its sites, sales by place, partners and money.
+
+No build step and no libraries. To run it on your own computer:
 
     python3 -m http.server 8000
 
-## Put it online for free (GitHub Pages)
+## What updates by itself
 
-1. Make a public repository called `atlas-terminal` and upload everything in this folder, including the hidden `.github` folder.
-2. In the repository: Settings, Pages, Source, pick **GitHub Actions**.
-3. Actions tab, open **Update data and publish**, press **Run workflow**.
+| What | When | From |
+|---|---|---|
+| World events, earthquakes, storms | Live, every 5 minutes while Events is open | Wikipedia Current Events, USGS, NASA EONET |
+| Stock prices and company news | Live | TradingView embeds |
+| Country statistics, rates, ratings, debt, conflict counts | Mondays | World Bank, Our World in Data, IMF, Wikipedia |
+| Company sites, sales by place, partners, staff | Mondays, when a new annual report is out | SEC 10-K filings, EPA, Wikidata, Follow the Money |
 
-The site goes live at `https://<your name>.github.io/atlas-terminal/`. Every Monday it pulls the newest World Bank and Our World in Data numbers and republishes itself.
+Updated by hand: store locations (see below), alliances, undersea cables, the Hormuz story, and Nvidia's chip-making route.
+
+## Settings the repository needs
+
+- Settings, Pages, Source: **GitHub Actions**.
+- Settings, Secrets and variables, Actions: `SEC_USER_AGENT` with a name and email. The SEC asks every program that reads filings for a contact. Without it the site still works, but annual reports stop updating.
+
+## Refreshing by hand
+
+Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for some companies, `--stores` to refresh store locations, `--force` to read filings again.
 
 ## What is where
 
 | Path | What it does |
 |---|---|
 | `js/globe.js` | Draws the globe (WebGL 2): sunlight, city lights, borders, arcs, points |
-| `js/app.js` | Maps, legend, clicking, side panel, search |
+| `js/app.js` | Maps, legend, clicking, side panel, search, settings |
+| `js/stocks.js` | Company list and company pages |
+| `js/events.js`, `js/live.js` | Live events, prices and news |
 | `js/compare.js`, `js/charts.js` | Comparison screen and charts |
-| `js/demos.js` | Events and Stocks previews, About |
 | `data/indicators.json` | The list of statistics. Add a World Bank code here to add a map |
 | `data/wdi/` | One file per statistic, every country and year |
-| `data/x/` | Cities, airports, ports, plants, cables, conflicts, alliances |
-| `data/demo/` | The two worked examples |
-| `scripts/update_data.py` | Weekly refresh |
+| `data/co/` | One file per company, plus store locations |
+| `data/x/` | Cities, ports, plants, cables, conflicts, company index |
+| `scripts/update_data.py` | Weekly country refresh |
+| `scripts/build_companies.py` | Weekly company refresh |
 
-## Updated by hand
+## Known limits
 
-These do not refresh on their own yet: central bank rates, government debt, S&P ratings, conflicts, alliances, and the Events and Stocks examples. The trade partners, languages and religions come from the final CIA World Factbook.
+- Partners are only the companies named in annual reports, sorted by a program that reads the sentence around each name. It can miss some and mislabel others.
+- US factories are the ones that report to the EPA. Factories abroad come from annual reports and Wikidata, so many are missing.
+- Store counts come from volunteers and are not exact.
 
 ## Data and credits
 
-World Bank WDI (CC BY 4.0). Our World in Data (CC BY 4.0). V-Dem v16. CIA World Factbook (public domain). IMF WEO, central banks and S&P via Wikipedia (CC BY-SA). Natural Earth (public domain). NASA Blue Marble and night lights (public domain). Köppen-Geiger grid via kgcpy. WRI Global Power Plant Database (CC BY 4.0). OurAirports (public domain). Countries States Cities Database (ODbL). Tectonic plates: Bird 2003, digitized by Hugo Ahlenius (ODC-BY). Shipping lanes: newzealandpaul/Shipping-Lanes, from a CIA map. US EIA. Council on Foreign Relations.
+World Bank WDI (CC BY 4.0). Our World in Data (CC BY 4.0). V-Dem v16. CIA World Factbook (public domain). IMF WEO. Central banks and S&P via Wikipedia (CC BY-SA). Wikipedia Current Events (CC BY-SA). USGS and NASA EONET (public domain). SEC EDGAR and EPA Toxics Release Inventory (public domain). Wikidata (CC0). OpenStreetMap contributors (ODbL). TradingView widgets. Natural Earth (public domain). NASA Blue Marble and night lights (public domain). Köppen-Geiger grid via kgcpy. WRI Global Power Plant Database (CC BY 4.0). OurAirports (public domain). Countries States Cities Database (ODbL). Tectonic plates: Bird 2003, digitized by Hugo Ahlenius (ODC-BY). Shipping lanes: newzealandpaul/Shipping-Lanes, from a CIA map. US EIA. Council on Foreign Relations.
+
+For learning, not investment advice.
