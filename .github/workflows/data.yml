@@ -28,6 +28,7 @@ jobs:
           if [ "$CRON" = '41 10 2 * *' ]; then ARGS=--stores; fi
           case "$STEPS" in *world*) python scripts/update_data.py 2>&1 | tee cache/world-log.txt || true;; esac
           case "$STEPS" in *companies*) python scripts/build_companies.py $ARGS || true;; esac
+          case "$STEPS" in *funds*|*companies*) python scripts/build_funds.py || true;; esac
       - name: Save
         run: |
           git config user.name "github-actions[bot]"
