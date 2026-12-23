@@ -16,7 +16,8 @@ import xml.etree.ElementTree as ET
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 OUT, X, CACHE = ROOT / 'data/co', ROOT / 'data/x', ROOT / 'cache/co'
 FTM = 'https://raw.githubusercontent.com/charliejsiciliano/follow-the-money/main/data/'
-UA = os.environ.get('SEC_USER_AGENT') or 'Atlas Terminal student project charliejsiciliano@users.noreply.github.com'
+SEC_UA = (os.environ.get('SEC_USER_AGENT') or '').strip()  # the SEC wants a real name and email; kept as a repository secret
+UA = 'AtlasTerminal/1.0 (https://github.com/charliejsiciliano/atlas-terminal)'
 LOG = []
 def log(*a):
     s = ' '.join(map(str, a)); LOG.append(s); print(s, flush=True)
@@ -29,7 +30,7 @@ def get(url, sec=False, tries=4, timeout=60, headers=None):
                 w = max(0, _next[0] - time.time()); _next[0] = max(time.time(), _next[0]) + .16
             time.sleep(w)
         try:
-            q = urllib.request.Request(url, headers={'User-Agent': UA, 'Accept-Encoding': 'gzip', **(headers or {})})
+            q = urllib.request.Request(url, headers={'User-Agent': SEC_UA if sec else UA, 'Accept-Encoding': 'gzip', **(headers or {})})
             with urllib.request.urlopen(q, timeout=timeout) as r:
                 b = r.read(); return gzip.decompress(b) if b[:2] == b'\x1f\x8b' else b
         except urllib.error.HTTPError as e:
@@ -260,7 +261,7 @@ def tri(comp):
         except ValueError: pass
     log('TRI', y, 'facilities', len(seen), 'matched', sum(map(len, out.values())), 'companies', len(out)); log(' top unmatched parents', un.most_common(120))
     return out, y
-EXTRA_PARENT = {'GEV': ['GE Vernova'], 'GE': ['General Electric', 'GE Aerospace'], 'RTX': ['Raytheon Technologies', 'RTX'], 'BRK.B': ['Berkshire Hathaway'], 'PM': ['Philip Morris International'], 'JNJ': ['Johnson & Johnson'], 'GOOGL': ['Alphabet'], 'MMM': ['3M'], 'LIN': ['Linde', 'Praxair'], 'SW': ['Smurfit Westrock', 'WestRock'], 'LYB': ['LyondellBasell Industries', 'LyondellBasell'], 'DD': ['DuPont de Nemours', 'DuPont'], 'CTVA': ['Corteva'], 'JCI': ['Johnson Controls'], 'TT': ['Trane Technologies'], 'ETN': ['Eaton'], 'HWM': ['Howmet Aerospace', 'Howmet'], 'FCX': ['Freeport-McMoRan'], 'SO': ['Southern Company', 'Southern Co'], 'XEL': ['Xcel Energy'], 'AEP': ['American Electric Power'], 'BG': ['Bunge'], 'ADM': ['Archer Daniels Midland'], 'KHC': ['Kraft Heinz Foods', 'Kraft Heinz'], 'MDLZ': ['Mondelez'], 'AMCR': ['Amcor', 'Berry Global'], 'MPC': ['Marathon Petroleum'], 'PSX': ['Phillips 66'], 'VLO': ['Valero Energy', 'Valero'], 'XOM': ['Exxon Mobil', 'ExxonMobil'], 'CVX': ['Chevron'], 'STLD': ['Steel Dynamics'], 'NUE': ['Nucor'], 'IP': ['International Paper'], 'HON': ['Honeywell International', 'Honeywell'], 'SOLV': ['Solventum'], 'SOLS': ['Solstice Advanced Materials'], 'Q': ['Qnity Electronics'], 'APTV': ['Aptiv'], 'PCAR': ['Paccar'], 'DE': ['Deere', 'John Deere'], 'BDX': ['Becton Dickinson', 'Becton Dickinson & Co']}
+EXTRA_PARENT = {'CRH': ['CRH Americas'], 'HAL': ['Halliburton Energy Services'], 'WMB': ['The Williams Cos', 'Williams Cos'], 'BALL': ['Ball'], 'GEV': ['GE Vernova'], 'GE': ['General Electric', 'GE Aerospace', 'General Electric Co (GE Co)'], 'RTX': ['Raytheon Technologies', 'RTX'], 'BRK.B': ['Berkshire Hathaway'], 'PM': ['Philip Morris International'], 'JNJ': ['Johnson & Johnson'], 'GOOGL': ['Alphabet'], 'MMM': ['3M'], 'LIN': ['Linde', 'Praxair', 'Linde Inc'], 'SW': ['Smurfit Westrock', 'WestRock'], 'LYB': ['LyondellBasell Industries', 'LyondellBasell'], 'DD': ['DuPont de Nemours', 'DuPont'], 'CTVA': ['Corteva'], 'JCI': ['Johnson Controls'], 'TT': ['Trane Technologies'], 'ETN': ['Eaton'], 'HWM': ['Howmet Aerospace', 'Howmet'], 'FCX': ['Freeport-McMoRan'], 'SO': ['Southern Company', 'Southern Co'], 'XEL': ['Xcel Energy'], 'AEP': ['American Electric Power'], 'BG': ['Bunge'], 'ADM': ['Archer Daniels Midland'], 'KHC': ['Kraft Heinz Foods', 'Kraft Heinz'], 'MDLZ': ['Mondelez'], 'AMCR': ['Amcor', 'Berry Global'], 'MPC': ['Marathon Petroleum'], 'PSX': ['Phillips 66'], 'VLO': ['Valero Energy', 'Valero'], 'XOM': ['Exxon Mobil', 'ExxonMobil'], 'CVX': ['Chevron'], 'STLD': ['Steel Dynamics'], 'NUE': ['Nucor'], 'IP': ['International Paper'], 'HON': ['Honeywell International', 'Honeywell'], 'SOLV': ['Solventum'], 'SOLS': ['Solstice Advanced Materials'], 'Q': ['Qnity Electronics'], 'APTV': ['Aptiv'], 'PCAR': ['Paccar'], 'DE': ['Deere', 'John Deere'], 'BDX': ['Becton Dickinson', 'Becton Dickinson & Co']}
 
 # ------------------------------------------------------------- Wikidata
 def sparql(q):
@@ -329,10 +330,15 @@ def main():
         for n in v: aliases[n] = k
     ALIAS_RX = re.compile(r'(?<![\w\-])(?:' + '|'.join(sorted(map(re.escape, aliases), key=len, reverse=True)) + r')(?![\w])')
     todo = [x for x in sp if not ARGS.tickers or x['t'] in ARGS.tickers.split(',')]; res = {}
-    if 'sec' not in ARGS.skip:
+    if not SEC_UA: log('SEC_USER_AGENT is not set, so annual reports were skipped')
+    elif 'sec' not in ARGS.skip:
+        refused = []
         def one(x):
+            if len(refused) > 8: return x['t'], None  # the SEC said no; do not keep knocking
             try: return x['t'], sec_company(x, comp[x['t']], aliases)
-            except Exception as e: log(' SEC', x['t'], type(e).__name__, e); return x['t'], None
+            except Exception as e:
+                if getattr(e, 'code', 0) == 403: refused.append(x['t'])
+                log(' SEC', x['t'], type(e).__name__, e); return x['t'], None
         with cf.ThreadPoolExecutor(6) as ex:
             for n, (t, r) in enumerate(ex.map(one, todo)):
                 res[t] = r
@@ -347,13 +353,13 @@ def main():
     idx = []
     for x in sp:
         t, d, p = x['t'], comp[x['t']], OUT / f'{x["t"]}.json'; old = json.loads(p.read_text(encoding='utf-8')) if p.exists() else {}
-        ys = d['years']; r = res.get(t); L = ys[sorted(ys)[-1]]
+        ys = d['years']; r = res.get(t); L = ys[sorted(ys)[-1]] if ys else {}
         o = {'t': t, 'n': d['name'], 'cik': d['cik'], 'sector': d['sector'], 'sub': d['sub'], 'hq': d['hq'], 'll': locate(d['hq']), 'founded': d.get('founded'), 'added': d.get('added'), 'ex': (d['sec'].get('exchanges') or [''])[0], 'about': d.get('profile', {}).get('summary', ''), 'wiki': d.get('profile', {}).get('url'),
-             'fin': {y: [v.get(k) for k in ('rev', 'ni', 'gp', 'rd', 'fcf', 'ta', 'tl')] for y, v in ys.items() if int(y) >= 2009}}
+             'read': bool(r) or old.get('read'), 'fin': {y: [v.get(k) for k in ('rev', 'ni', 'gp', 'rd', 'fcf', 'ta', 'tl')] for y, v in ys.items() if int(y) >= 2009}}
         for k in ('filed', 'end', 'url', 'places', 'emp', 'geo', 'subs', 'named'): o[k] = (r or {}).get(k) if r else old.get(k)
         if o.get('named') and r: o['named'] = [n[:4] for n in o['named']]
         o['fac'] = fac.get(t, []) if fy else old.get('fac', []); o['facy'] = fy or old.get('facy'); o['wd'] = wd.get(t, []) if wd else old.get('wd', []); o['stores'] = st.get(t)
-        for k in [k for k, v in o.items() if v in (None, [], {}, '')]: o.pop(k)
+        for k in [k for k, v in o.items() if v in (None, [], {}, '', False)]: o.pop(k)
         dump(p, o); g = (o.get('geo') or {}).get('rev')
         idx.append([t, d['name'], d['sector'], d['sub'], o.get('ll', [None, None, None])[:3], L.get('rev'), L.get('ni'), len(o.get('places', [])) + len(o.get('fac', [])) + len(o.get('wd', [])), 1 if g else 0, len(o.get('named', []))])
     dump(X / 'companies.json', idx); dump(X / 'partners.json', {k: v for k, v in ali['where'].items()})

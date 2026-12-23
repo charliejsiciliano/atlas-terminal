@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
       - name: Refresh countries and companies
-        env: { ARGS: '${{ inputs.args }}', EVENT: '${{ github.event_name }}' }
+        env: { ARGS: '${{ inputs.args }}', EVENT: '${{ github.event_name }}', SEC_USER_AGENT: '${{ secrets.SEC_USER_AGENT }}' }
         run: |
           set -o pipefail; mkdir -p cache
           if [ "$EVENT" = push ]; then STEPS=$(jq -r .steps config/run.json); ARGS=$(jq -r .args config/run.json); else STEPS="world companies"; fi

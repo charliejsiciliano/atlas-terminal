@@ -1,1 +1,1 @@
-{"n":2,"steps":"world companies","args":"--tickers NVDA,AAPL,WMT,XOM,JPM,CAT,KO,PFE,NUE,MCD,AMZN,DE --force"}
+{"n":3,"steps":"companies","args":"--stores"}
