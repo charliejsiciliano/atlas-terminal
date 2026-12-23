@@ -7,7 +7,7 @@ function wind(c, o, t, len, vol, a, b) { // filtered noise, for flying across th
   const n = c.createBuffer(1, Math.ceil(c.sampleRate * len), c.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = n; f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + len * .5); f.frequency.exponentialRampToValueAtTime(a, t + len); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + len * .4); g.gain.linearRampToValueAtTime(0, t + len); s.connect(f).connect(g).connect(o); s.start(t);
 }
 export const SFX = {
-  tick: (c, o, t) => { tone(c, o, 1250, t, .045, .16, 'triangle', 900); },
+  tick: (c, o, t) => { tone(c, o, 1150, t, .07, .22, 'triangle', 760); },
   on: (c, o, t) => { tone(c, o, 587, t, .1, .2); tone(c, o, 880, t + .06, .16, .2); },
   off: (c, o, t) => { tone(c, o, 740, t, .09, .17); tone(c, o, 494, t + .055, .15, .17); },
   open: (c, o, t) => { tone(c, o, 392, t, .22, .17); tone(c, o, 587, t + .05, .28, .15); tone(c, o, 784, t + .1, .34, .09); },
@@ -17,16 +17,22 @@ export const SFX = {
   fly: (c, o, t, s = 1.2) => wind(c, o, t, s, .32, 170, 620),
 };
 const RANK = ['tick', 'off', 'on', 'close', 'open', 'news', 'web'];
-function wake() { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; ctx = new A(); out = ctx.createGain(); out.gain.value = 1.1; out.connect(ctx.destination); } if (ctx.state === 'suspended') ctx.resume(); return true; }
-let used = false; const first = () => { used = true; if (on || amb) wake(); if (amb) ambient(true, true); }; addEventListener('pointerdown', first, { once: true }); addEventListener('keydown', first, { once: true }); // browsers only allow sound after a click or key
-export function say(k) { // one sound per action, the most important one wins
-  if (!on || !used) return; if (next) { if (RANK.indexOf(k) > RANK.indexOf(next)) next = k; return; } next = k; setTimeout(() => { const q = next; next = null; if (on && wake()) SFX[q](ctx, out, ctx.currentTime + .01); }, 0);
+function wake() { // must run inside a click or key press, or the browser keeps the sound off
+  if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return false; ctx = new A({ latencyHint: 'interactive' }); const k = ctx.createDynamicsCompressor(); k.threshold.value = -14; k.ratio.value = 5; out = ctx.createGain(); out.gain.value = 2.6; out.connect(k).connect(ctx.destination); }
+  if (ctx.state !== 'running') { ctx.resume().catch(() => { }); const s = ctx.createBufferSource(); s.buffer = ctx.createBuffer(1, 1, 22050); s.connect(ctx.destination); s.start(0); } return true; // the silent blip unlocks Safari
 }
-export function whoosh(ms) { const n = performance.now(); if (!on || !used || ms < 700 || n - lastFly < 350 || !wake()) return; lastFly = n; SFX.fly(ctx, out, ctx.currentTime, Math.min(1.7, ms / 1000)); }
+function run(f) { if (!wake()) return; if (ctx.state === 'running') return f(ctx.currentTime + .01); const t0 = performance.now(); ctx.resume().then(() => { if (performance.now() - t0 < 600) f(ctx.currentTime + .02); }).catch(() => { }); }
+let used = false; const touch = () => { used = true; if (on || amb) wake(); if (amb && !hum) ambient(true, true); };
+for (const e of ['pointerdown', 'mousedown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, touch, { capture: true, passive: true }); // browsers disagree on which of these counts
+export function say(k) { // one sound per action, the most important one wins
+  if (!on || !used) return; if (next) { if (RANK.indexOf(k) > RANK.indexOf(next)) next = k; return; } next = k; queueMicrotask(() => setTimeout(() => { const q = next; next = null; if (on) run(t => SFX[q](ctx, out, t)); }, 0));
+}
+export function whoosh(ms) { const n = performance.now(); if (!on || !used || ms < 700 || n - lastFly < 350) return; lastFly = n; run(t => SFX.fly(ctx, out, t, Math.min(1.7, ms / 1000))); }
+export const probe = () => { if (!ctx) return null; const a = ctx.createAnalyser(); a.fftSize = 2048; out.connect(a); return { state: () => ctx.state, peak: () => { const d = new Float32Array(2048); a.getFloatTimeDomainData(d); return Math.max(...d.map(Math.abs)); } }; };
 export const soundOn = () => on, ambOn = () => amb;
 export function setSound(v) { on = v; keep('atlas-sound', v); if (v) say('on'); }
 export function ambient(v, quiet) { // a low, slow space hum
   amb = v; if (!quiet) keep('atlas-amb', v); if (!v) { if (hum) { const h = hum; hum = null; h.g.gain.linearRampToValueAtTime(0, ctx.currentTime + 1); setTimeout(() => h.s.forEach(s => s.stop()), 1200); } return; } if (hum || !wake()) return;
-  const g = ctx.createGain(), f = ctx.createBiquadFilter(), s = []; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; g.gain.linearRampToValueAtTime(.12, ctx.currentTime + 3); for (const [hz, v, r] of [[65.4, .5, .05], [98, .35, .07], [130.8, .25, .09], [196.5, .13, .11]]) { const o = ctx.createOscillator(), a = ctx.createGain(), l = ctx.createOscillator(), la = ctx.createGain(); o.frequency.value = hz; o.type = 'triangle'; a.gain.value = v; l.frequency.value = r; la.gain.value = v * .5; l.connect(la).connect(a.gain); o.connect(a).connect(f); o.start(); l.start(); s.push(o, l); } f.connect(g).connect(ctx.destination); hum = { g, s };
+  const g = ctx.createGain(), f = ctx.createBiquadFilter(), s = []; f.type = 'lowpass'; f.frequency.value = 420; g.gain.value = 0; g.gain.linearRampToValueAtTime(.3, ctx.currentTime + 3); for (const [hz, v, r] of [[65.4, .5, .05], [98, .35, .07], [130.8, .25, .09], [196.5, .13, .11]]) { const o = ctx.createOscillator(), a = ctx.createGain(), l = ctx.createOscillator(), la = ctx.createGain(); o.frequency.value = hz; o.type = 'triangle'; a.gain.value = v; l.frequency.value = r; la.gain.value = v * .5; l.connect(la).connect(a.gain); o.connect(a).connect(f); o.start(); l.start(); s.push(o, l); } f.connect(g).connect(ctx.destination); hum = { g, s };
 }
 document.addEventListener('visibilitychange', () => { if (ctx && hum) document.hidden ? ctx.suspend() : ctx.resume(); });

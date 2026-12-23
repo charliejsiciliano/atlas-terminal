@@ -73,13 +73,13 @@ def imf(code):
 
 
 # ---- tables that live on Wikipedia
-def wiki_tables(title):
+def wiki_tables(title, raw=False):
     t = json.loads(get('https://en.wikipedia.org/w/api.php?action=parse&prop=text&format=json&formatversion=2&redirects=1&page=' + title))['parse']['text']
     t = re.sub(r'(?is)<(style|sup|script)\b.*?</\1>', '', t); out = []
     for tb in re.findall(r'(?is)<table[^>]*wikitable.*?</table>', t):
         rows = []
         for r in re.findall(r'(?is)<tr.*?</tr>', tb):
-            rows.append([re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', c))).strip() for c in re.findall(r'(?is)<t[hd][^>]*>(.*?)</t[hd]>', r)])
+            rows.append([c if raw else re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', c))).strip() for c in re.findall(r'(?is)<t[hd][^>]*>(.*?)</t[hd]>', r)])
         out.append(rows)
     return out
 
@@ -118,20 +118,31 @@ RT = ['AAA', 'AA+', 'AA', 'AA-', 'A+', 'A', 'A-', 'BBB+', 'BBB', 'BBB-', 'BB+', 
 
 WARS = {'Russia and Ukraine': 'russo-ukrainian', 'Insurgencies in the Sahel': 'sahel', 'Civil war in Sudan': 'sudanese', 'Yemen and the Red Sea': 'yemeni', 'Israel, Gaza and Iran-linked wars': 'israeli', 'Civil war in Myanmar': 'myanmar', 'Somalia and al-Shabaab': 'somali', 'Conflicts in Ethiopia': 'ethiopian', 'Cartel violence in Mexico': 'mexican', 'Afghanistan and Pakistan': 'afghan', 'Eastern DR Congo': 'congolese', 'Civil conflicts in Nigeria': 'nigeria', 'Gang war in Ecuador': 'ecuador', 'Gang violence in Haiti': 'haiti', 'Insurgencies in Pakistan': 'insurgencies in pakistan', 'Armed groups in Colombia': 'colombian', 'Instability in Syria': 'syrian', 'Conflicts in Cameroon': 'cameroon', 'Central African Republic': 'central african republic', 'Unrest in Venezuela': 'venezuela'}
 def conflicts():
-    p = ROOT / 'x' / 'conflicts.json'; d = json.loads(p.read_text(encoding='utf-8')); y = str(datetime.date.today().year); n = 0; found = []
-    for rows in wiki_tables('List_of_ongoing_armed_conflicts'):
-        if not rows: continue
-        col = next((len(rows[0]) - i for i, h in enumerate(rows[0]) if re.search(r'\b' + y + r'\b', h)), None)
-        if not col: continue
-        for r in rows[1:]:
-            if len(r) < 5: continue
-            num = re.search(r'\d[\d,]*', r[-col] if col <= len(r) else ''); name = r[1].lower()
-            if num: found.append((name, int(num[0].replace(',', ''))))
-    for w in d['war']:
-        hit = next((v for k, v in found if WARS[w[0]] in k), None)
-        if hit and (hit >= w[3] * .5 or datetime.date.today().month < 4): w[3] = hit; n += 1
-    if n < 12: raise ValueError(f'only {n} conflicts matched')
-    d['asof'] = datetime.date.today().strftime('%-d %B %Y'); d['year'] = y; write(p, d); print('conflicts updated', n)
+    """Every armed conflict with 100 or more deaths this year, straight from Wikipedia's list."""
+    p = ROOT / 'x' / 'conflicts.json'; d = json.loads(p.read_text(encoding='utf-8')); spot = {k: next((w for w in d['war'] if w[0] == n), None) for n, k in WARS.items()}; nice_name = {k: n for n, k in WARS.items()}
+    lab = {c['id']: (c['n'], c['lab']) for c in json.loads((ROOT / 'countries.json').read_text(encoding='utf-8'))}
+    plain = lambda c: re.sub(r'\s+', ' ', html.unescape(re.sub(r'<[^>]+>', ' ', c))).strip()
+    tables = [t for t in wiki_tables('List_of_ongoing_armed_conflicts', raw=True) if t and any('Location' in plain(h) for h in t[0])]; war, year = [], None
+    for y in (datetime.date.today().year, datetime.date.today().year - 1):  # early in January the new year has no numbers yet
+        out, used = [], set()
+        for rows in tables:
+            col = next((len(rows[0]) - i for i, h in enumerate(rows[0]) if re.match(rf'{y} fatal', plain(h))), None)
+            if not col: continue
+            for r in rows[1:]:
+                num = re.search(r'\d[\d,]*', plain(r[-col])) if len(r) >= 6 else None
+                if not num or int(num[0].replace(',', '')) < 100: continue
+                n = int(num[0].replace(',', '')); links = [plain(x) for x in re.findall(r'(?is)<a [^>]*>(.*?)</a>', r[1])]; first = next((x for x in links if len(x) > 3), plain(r[1])[:60]); low = plain(r[1]).lower()
+                key = next((k for k in WARS.values() if k in first.lower() and k not in used), None) or next((k for k in WARS.values() if low.startswith(k) and k not in used), None)
+                where = []
+                for x in [plain(x) for x in re.findall(r'(?is)<a [^>]*>(.*?)</a>', r[3])]:
+                    i = isos(x)
+                    if i and i[0] in lab and i[0] not in where: where.append(i[0])
+                if not where: continue
+                old = spot.get(key) if key else None; used.add(key) if key else None; places = [lab[i][0] for i in where]; txt = ', '.join(places[:4]) + (' and others' if len(places) > 4 else '')
+                start = re.search(r'\d{4}', plain(r[0])); out.append([nice_name[key] if key else first, *(old[1:3] if old else lab[where[0]][1]), n, int(start[0]) if start else None, txt])
+        if len(out) >= 12: war, year = sorted(out, key=lambda w: -w[3]), y; break
+    if len(war) < 12: raise ValueError(f'only {len(war)} conflicts read')
+    write(p, {'war': war, 'asof': datetime.date.today().strftime('%-d %B %Y'), 'year': str(year), 'src': d['src']}); print('conflicts updated', len(war))
 
 
 def sig(v, n=5):

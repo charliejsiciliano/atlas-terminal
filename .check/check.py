@@ -1,25 +1,22 @@
-import asyncio, json, sys, os
+import asyncio, json, sys, traceback
 sys.path.insert(0, 'scripts')
-try:
-    import update_data as U
-    t = U.wiki_tables('List_of_ongoing_armed_conflicts'); json.dump(t, open('.check/out/conf.json', 'w'), ensure_ascii=False); print('tables', [len(x) for x in t])
-except Exception as e: print('TABLE', repr(e))
+import update_data as U
+try: U.conflicts(); [print(w) for w in json.load(open('data/x/conflicts.json'))['war']]
+except Exception: traceback.print_exc()
 from playwright.async_api import async_playwright
+async def snd(p, name):
+    try:
+        b = await getattr(p, name).launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] if name == 'chromium' else []); pg = await b.new_page(viewport={'width': 1100, 'height': 700}); pg.on('pageerror', lambda e: print(name, 'ERR', str(e)[:300]))
+        await pg.goto('http://localhost:8778/'); await pg.wait_for_function("document.body.classList.contains('ready')||document.querySelector('#bt').textContent.length>25", timeout=60000); await pg.wait_for_timeout(2000)
+        if not await pg.evaluate("document.body.classList.contains('ready')"): print(name, 'no webgl; testing sound module alone'); await pg.evaluate("import('/js/sound.js').then(m=>{addEventListener('click',()=>m.say('open'))})"); 
+        async def peak(n, sel):
+            await pg.click(sel); r = await pg.evaluate('''async()=>{const m=await import('/js/sound.js');window.pb=window.pb||m.probe();if(!pb)return 'no context';let k=0;const t=performance.now();while(performance.now()-t<700){k=Math.max(k,pb.peak());await new Promise(r=>setTimeout(r,8))}return [pb.state(),+k.toFixed(3)]}'''); print(name, n, r)
+        await peak('gear', '#gear'); await peak('gear2', '#gear')
+        if await pg.evaluate("document.body.classList.contains('ready')"):
+            await peak('stocks', '[data-go=stocks]'); await pg.click('#gear'); await peak('connections from settings', '[data-sw=web]'); print(name, await pg.evaluate("[document.body.classList.contains('open'), document.querySelector('#set').hidden, document.querySelector('[data-sw=web]').className, atlas.G.lines.get('webtrade')?.show]")); await pg.screenshot(path=f'.check/out/set_{name}.png')
+        await b.close()
+    except Exception as e: print(name, 'FAILED', str(e)[:400])
 async def main():
     async with async_playwright() as p:
-        b = await p.chromium.launch(args=['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'])
-        pg = await b.new_page(viewport={'width': 1280, 'height': 800}); pg.on('pageerror', lambda e: print('ERR', str(e)[:400])); pg.on('console', lambda m: print('CON', m.text[:200]) if m.type == 'error' else None)
-        await pg.goto('http://localhost:8778/?hq'); await pg.wait_for_function("document.body.classList.contains('ready')", timeout=90000); await pg.wait_for_timeout(3000)
-        async def shot(n): await pg.screenshot(path=f'.check/out/{n}.png')
-        await pg.click('[data-go=events]'); await pg.wait_for_selector('.ev', timeout=40000); await pg.wait_for_timeout(1500); await shot('e1')
-        print(json.dumps(await pg.evaluate('''async()=>{const m=await import('/js/live.js');const L=await m.world(7,atlas.DB.countries);return {n:L.length,top:m.stories(L).map(x=>[x.n,x.a,x.d,x.items.length,x.days.size,x.cat]),noplace:L.filter(e=>e.lon==null).length}}'''), ensure_ascii=False))
-        await pg.click('[data-st]'); await pg.wait_for_selector('.tl li', timeout=60000); await pg.wait_for_timeout(5000); await shot('e2'); print(await pg.evaluate("document.querySelector('#panel .pb').innerText.slice(0,2500)"))
-        await pg.evaluate("document.querySelector('#panel .pb').scrollTop=1e6"); await pg.wait_for_timeout(500); await shot('e3')
-        for i in range(4):
-            if await pg.locator('#panel .site[data-st]').count() <= i: break
-            await pg.locator('#panel .site[data-st]').nth(i).click(); await pg.wait_for_selector('.tl', timeout=60000); await pg.wait_for_timeout(2500); print('STORY', await pg.evaluate("[document.querySelector('#panel h2').textContent, document.querySelector('#panel .pb p').textContent.slice(0,260), document.querySelectorAll('.tl li').length, !!document.querySelector('#e1 svg'), atlas.S.hits.length]"))
-        await shot('e4'); await pg.click('[data-ec=all]'); await pg.wait_for_timeout(500)
-        for k in ['conflict', 'economy', 'disaster', 'politics']: await pg.click(f'[data-ec={k}]'); await pg.wait_for_timeout(400); print(k, await pg.locator('div.ev').count())
-        await pg.evaluate("location.hash='stock-nvda'"); await pg.wait_for_timeout(3000); await pg.click('[data-ct=who]'); await pg.wait_for_timeout(2500); await shot('n1')
-        await b.close()
+        for n in ('chromium', 'webkit', 'firefox'): await snd(p, n)
 asyncio.run(main())
