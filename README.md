@@ -37,7 +37,7 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 | `js/stocks.js` | Company list and company pages |
 | `js/events.js`, `js/live.js` | Live events, prices and news |
 | `js/web.js` | The connections view: trade and company lines all at once |
-| `js/sound.js` | Interface sounds, made in the browser |
+| `js/sound.js` | Interface sounds. `snd/` holds the same sounds as files, for Safari |
 | `js/compare.js`, `js/charts.js` | Comparison screen and charts |
 | `data/indicators.json` | The list of statistics. Add a World Bank code here to add a map |
 | `data/wdi/` | One file per statistic, every country and year |

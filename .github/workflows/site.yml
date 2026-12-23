@@ -14,7 +14,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
-      - run: mkdir _site && cp -r index.html css js fonts geo tex data _site/ && touch _site/.nojekyll
+      - run: mkdir _site && cp -r index.html css js fonts geo tex data snd _site/ && touch _site/.nojekyll
       - name: Stamp the release
         run: |
           V=$(git rev-parse --short HEAD); cd _site
