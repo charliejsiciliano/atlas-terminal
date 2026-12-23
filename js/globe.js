@@ -24,11 +24,18 @@ float h1(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+
 vec3 stars(vec3 d){
   vec3 c=vec3(0.);
   for(int k=0;k<2;k++){ float s=k==0?90.:170.; vec3 q=d*s, i=floor(q), g=fract(q)-.5; float h=h1(i+float(k)*7.);
-    if(h>.985){ float r=length(g-(vec3(h1(i+1.),h1(i+2.),h1(i+3.))-.5)*.5); float w=smoothstep(.16,.0,r); c+=w*(h-.985)/.015*mix(vec3(.62,.72,.95),vec3(1.,.93,.82),h1(i+5.))*(k==0?.85:.45);} }
+    if(h>.985){ float r=length(g-(vec3(h1(i+1.),h1(i+2.),h1(i+3.))-.5)*.5); float w=(1.-smoothstep(.0,.16,r)); c+=w*(h-.985)/.015*mix(vec3(.62,.72,.95),vec3(1.,.93,.82),h1(i+5.))*(k==0?.85:.45);} }
   return c; }
 vec4 fillAt(ivec2 t){ ivec2 s=textureSize(ids,0); t.x=(t.x+s.x)%s.x; t.y=clamp(t.y,0,s.y-1); int id=int(texelFetch(ids,t,0).r*255.+.5); vec4 c=texelFetch(lut,ivec2(id,0),0);
   if(id>0){ if(abs(float(id)-hover)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.22:1.),max(c.a,.17)); else if(abs(float(id)-sel)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.14:1.),max(c.a,.10)); }
   return vec4(c.rgb*c.a,c.a); }
+vec4 tint(int id){ vec4 c=texelFetch(lut,ivec2(id,0),0); if(id>0){ if(abs(float(id)-hover)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.22:1.),max(c.a,.17)); else if(abs(float(id)-sel)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.14:1.),max(c.a,.10)); } return vec4(c.rgb*c.a,c.a); }
+// up close, each pixel takes the country with the most weight around it, which turns square map pixels into smooth coastlines
+vec4 crisp(ivec2 t, vec2 f, float k){ ivec2 z=textureSize(ids,0); vec2 g=1.-f; vec4 X=vec4(g.x*g.x*g.x,4.-6.*f.x*f.x+3.*f.x*f.x*f.x,4.-6.*g.x*g.x+3.*g.x*g.x*g.x,f.x*f.x*f.x)/6., Y=vec4(g.y*g.y*g.y,4.-6.*f.y*f.y+3.*f.y*f.y*f.y,4.-6.*g.y*g.y+3.*g.y*g.y*g.y,f.y*f.y*f.y)/6.;
+  int I[5]=int[5](-1,-1,-1,-1,-1); float w[5]=float[5](0.,0.,0.,0.,0.);
+  for(int j=0;j<4;j++) for(int i=0;i<4;i++){ ivec2 q=t+ivec2(i-1,j-1); q.x=(q.x+z.x)%z.x; q.y=clamp(q.y,0,z.y-1); int id=int(texelFetch(ids,q,0).r*255.+.5); float u=X[i]*Y[j]; for(int n=0;n<5;n++){ if(I[n]==id||I[n]<0){ I[n]=id; w[n]+=u; break; } } }
+  int a=0,b=-1; for(int n=1;n<5;n++) if(w[n]>w[a]) a=n; for(int n=0;n<5;n++) if(n!=a&&I[n]>=0&&(b<0||w[n]>w[b])) b=n;
+  vec4 A=tint(I[a]); if(b<0) return A; return mix(tint(I[b]),A,.5+.5*clamp((w[a]-w[b])/k,0.,1.)); }
 // smooth (B-spline) lookup so city lights stay soft up close
 float soft(sampler2D t, vec2 uv){ vec2 s=vec2(textureSize(t,0)), p=uv*s-.5, f=fract(p); p=p-f+.5; vec2 f2=f*f,f3=f2*f, w0=(1.-f)*(1.-f)*(1.-f)/6., w1=(4.-6.*f2+3.*f3)/6., w3=f3/6., w2=1.-w0-w1-w3, g0=w0+w1, g1=w2+w3, h0=w1/g0-1., h1=w3/g1+1.;
   return g0.y*(g0.x*textureLod(t,(p+vec2(h0.x,h0.y))/s,0.).r+g1.x*textureLod(t,(p+vec2(h1.x,h0.y))/s,0.).r)+g1.y*(g0.x*textureLod(t,(p+vec2(h0.x,h1.y))/s,0.).r+g1.x*textureLod(t,(p+vec2(h1.x,h1.y))/s,0.).r); }
@@ -45,11 +52,11 @@ void main(){
   vec3 P=C+rd*(-b-sqrt(disc)); vec3 N=normalize(P);
   float lon=atan(N.x,N.z), lat=asin(clamp(N.y,-1.,1.));
   vec2 uv=vec2(lon/(2.*PI)+.5,.5-lat/PI);
-  vec2 dx=dFdx(uv), dy=dFdy(uv); dx.x=fract(dx.x+.5)-.5; dy.x=fract(dy.x+.5)-.5;
+  float n2=max(N.x*N.x+N.z*N.z,1e-6), cn=sqrt(n2); vec3 nx=dFdx(N), ny=dFdy(N); vec2 dx=vec2((N.z*nx.x-N.x*nx.z)/n2/(2.*PI),-nx.y/cn/PI), dy=vec2((N.z*ny.x-N.x*ny.z)/n2/(2.*PI),-ny.y/cn/PI);
   float s=dot(N,sun);
   ivec2 sz=textureSize(ids,0); vec2 tp=uv*vec2(sz)-.5; ivec2 t=ivec2(floor(tp)); vec2 fr=fract(tp);
   fr=clamp((fr-.5)*max(1.,min(4.,1./(px*float(sz.y)/PI)))+.5,0.,1.);
-  vec4 fl=mix(mix(fillAt(t),fillAt(t+ivec2(1,0)),fr.x),mix(fillAt(t+ivec2(0,1)),fillAt(t+ivec2(1,1)),fr.x),fr.y);
+  float mag=PI/float(sz.y)/max(px,1e-9); vec4 fl=mag>1.3?crisp(t,fract(tp),min(1.,1.7/mag)):mix(mix(fillAt(t),fillAt(t+ivec2(1,0)),fr.x),mix(fillAt(t+ivec2(0,1)),fillAt(t+ivec2(1,1)),fr.x),fr.y);
   float land=texelFetch(ids,ivec2((t.x+sz.x)%sz.x,clamp(t.y,0,sz.y-1)),0).r>0.?1.:0.;
   float g=textureGrad(glow,uv,dx,dy).r; float mu=max(dot(N,-rd),0.);
   vec3 col;
@@ -60,8 +67,8 @@ void main(){
     vec3 lit=da*mix(1.05,.30+.95*pow(max(s,0.),.7),dayNight);
     vec3 rf=reflect(-sun,N); lit+=(1.-land)*vec3(1.,.93,.8)*pow(max(dot(rf,-rd),0.),38.)*.22*dayNight;
     lit+=vec3(.55,.22,.05)*exp(-pow((s-.02)*14.,2.))*.16*dayNight;
-    float cl=smoothstep(1.4,.18,alt); if(cl>.02){ float so=soft(night,uv); ni=mix(ni,so*so*(3.-2.*so)*.35+so*.55,cl); } ni*=lights; vec3 dark=da*vec3(.045,.066,.115)*mix(1.,3.2,cl)+vec3(.0035,.006,.013);
-    dark+=vec3(1.,.74,.42)*ni*mix(1.75,.95,cl)+vec3(1.,.55,.22)*wide*mix(.55,.12,cl);
+    float cl=(1.-smoothstep(.18,1.4,alt)); if(cl>.02){ float so=soft(night,uv); ni=mix(ni,so*so*(3.-2.*so)*.35+so*.55,cl); } float up=(1.-smoothstep(.85,1.7,alt)), li=lights*(1.-up); ni*=li; vec3 dark=da*mix(vec3(.045,.066,.115)*mix(1.,3.2,cl),vec3(.34,.40,.52),up)+vec3(.0035,.006,.013);
+    dark+=vec3(1.,.74,.42)*ni*mix(1.75,.95,cl)+vec3(1.,.55,.22)*wide*mix(.55,.12,cl)*(1.-up);
     col=mix(dark,lit,dm);
   } else {
     col=mix(vec3(.004),vec3(.030,.028,.025),land);
@@ -85,19 +92,19 @@ float vis(vec3 P){ vec3 C=D*dist, d=P-C; float L=length(d); d/=L; float b=-dot(C
 
 const LINE_VS = `#version 300 es
 precision highp float;
-in vec2 q; in vec3 a; in vec3 b; in vec2 tt; out float t; out float e; out float k;
-uniform float width;${PROJ}
+in vec2 q; in vec3 a; in vec3 b; in vec2 tt; in vec2 iv; out float t; out float e; out float k; out float al;
+uniform float width,year;${PROJ}
 void main(){ vec4 A=proj(a), B=proj(b); vec2 sa=A.xy/A.w*view, sb=B.xy/B.w*view; vec2 d=sb-sa; float L=length(d); d=L>1e-4?d/L:vec2(1.,0.); vec2 n=vec2(-d.y,d.x);
-  vec4 P=q.x<.5?A:B; vec2 s=(q.x<.5?sa:sb)+n*q.y*(width+1.); t=mix(tt.x,tt.y,q.x); e=q.y*(width+1.); k=vis(q.x<.5?a:b); gl_Position=vec4(s/view*P.w,0.,P.w); }`;
+  vec4 P=q.x<.5?A:B; vec2 s=(q.x<.5?sa:sb)+n*q.y*(width+1.); t=mix(tt.x,tt.y,q.x); e=q.y*(width+1.); k=vis(q.x<.5?a:b); al=1.; if(year>0.){ if(year<iv.x||year>=iv.y+1.){ gl_Position=vec4(2.,2.,2.,1.); al=0.; return; } al=1.+1.6*exp(-(year-iv.x)*.45); } gl_Position=vec4(s/view*P.w,0.,P.w); }`;
 const LINE_FS = `#version 300 es
-precision highp float; in float t,e,k; out vec4 o; uniform vec4 color; uniform float width,flow,time;
-void main(){ if(k<.5) discard; float a=clamp(width*.5+.5-abs(e*.5),0.,1.); vec3 c=color.rgb; if(flow>0.){ float p=fract(t*flow-time); float h=smoothstep(.55,1.,p); a*=.28+.95*h; c=mix(c,vec3(1.),h*.45);} o=vec4(c*a*color.a,a*color.a); }`;
+precision highp float; in float t,e,k,al; out vec4 o; uniform vec4 color; uniform float width,flow,time;
+void main(){ if(k<.5) discard; float a=clamp(width*.5+.5-abs(e*.5),0.,1.); vec3 c=color.rgb; if(flow>0.){ float p=fract(t*flow-time); float h=smoothstep(.55,1.,p); a*=.28+.95*h; c=mix(c,vec3(1.),h*.45);} c=mix(c,vec3(1.),clamp((al-1.)*.55,0.,.8)); a=min(a*al,1.); o=vec4(c*a*color.a,a*color.a); }`;
 
 const PT_VS = `#version 300 es
 precision highp float; in vec3 a; in vec4 c; in float s; out vec4 vc; uniform float scale;${PROJ}
 void main(){ vec4 P=proj(a); gl_Position=P; vc=c; gl_PointSize=s*scale; if(vis(a)<.5) gl_Position=vec4(2.,2.,2.,1.); }`;
 const PT_FS = `#version 300 es
-precision highp float; in vec4 vc; out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=smoothstep(1.,.72,r)*vc.a; o=vec4(vc.rgb*a,a); }`;
+precision highp float; in vec4 vc; out vec4 o; void main(){ float r=length(gl_PointCoord-.5)*2.; float a=(1.-smoothstep(.72,1.,r))*vc.a; o=vec4(vc.rgb*a,a); }`;
 
 export class Globe {
   constructor(glCanvas, overlay) {
@@ -126,6 +133,16 @@ export class Globe {
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
     return { p, u };
+  }
+  // The country map holds a country number in every pixel, so it has to arrive exact. iPhones dither decoded
+  // images, which turned some pixels into the next country on the list. So it ships as plain bytes, not a picture.
+  async loadIds(url) {
+    if (!('DecompressionStream' in window)) return this.loadTex('ids', 'tex/ids.png', { gray: 1, nearest: 1 });
+    const r = await fetch(url); if (!r.ok) throw Error(url); const px = new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('deflate'))).arrayBuffer());
+    const gl = this.gl, t = gl.createTexture(), h = Math.sqrt(px.length / 2); gl.bindTexture(gl.TEXTURE_2D, t); gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.R8, h * 2, h, 0, gl.RED, gl.UNSIGNED_BYTE, px);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    const old = this.tex.ids; this.tex.ids = t; if (old) gl.deleteTexture(old); this.dirty = true; return true;
   }
   async loadTex(slot, url, opt = {}) {
     const gl = this.gl, blob = await (await fetch(url)).blob();
@@ -171,19 +188,20 @@ export class Globe {
     this.tween = { t0: performance.now(), ms, f: e => { this.lon = wrap(s[0] + dl * e); this.lat = s[1] + (lat - s[1]) * e; this.alt = Math.exp(Math.log(s[2]) * (1 - e) + Math.log(alt) * e) + hop * Math.sin(Math.PI * e); } };
   }
   setOffset(px, py) { this.tox = px / this.w * 2; this.toy = py / this.h * 2; this.dirty = true; }
-  addLines(id, segs, o = {}) { // segs: arrays of [lon,lat,r?] or flat [lon,lat,lon,lat]
-    const gl = this.gl, out = [];
-    for (const s of segs) {
+  addLines(id, segs, o = {}) { // o.spans: [from,to] years per line, shown when o.year() is inside // segs: arrays of [lon,lat,r?] or flat [lon,lat,lon,lat]
+    const gl = this.gl, out = [], span = []; let si = -1;
+    for (const s of segs) { si++;
       const pts = []; if (typeof s[0] === 'number') for (let i = 0; i < s.length; i += 2) pts.push(xyz(s[i], s[i + 1], o.r || 1)); else for (const p of s) pts.push(p.length === 3 && o.raw ? p : xyz(p[0], p[1], p[2] || o.r || 1));
-      const n = pts.length - 1, ph = o.phase ? Math.random() : 0; for (let i = 0; i < n; i++) { if (o.dash && i % 2) continue; out.push(...pts[i], ...pts[i + 1], i / n + ph, (i + 1) / n + ph); }
+      if (o.spans) for (let i = 0; i < pts.length - 1; i++) span.push(...o.spans[si]); const n = pts.length - 1, ph = o.phase ? Math.random() : 0; for (let i = 0; i < n; i++) { if (o.dash && i % 2) continue; out.push(...pts[i], ...pts[i + 1], i / n + ph, (i + 1) / n + ph); }
     }
     this.removeLines(id); const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, this.lq); let l = gl.getAttribLocation(this.pl.p, 'q'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0);
     gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(out), gl.STATIC_DRAW);
     for (const [n, c, off] of [['a', 3, 0], ['b', 3, 12], ['tt', 2, 24]]) { l = gl.getAttribLocation(this.pl.p, n); if (l < 0) continue; gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, c, gl.FLOAT, false, 32, off); gl.vertexAttribDivisor(l, 1); }
-    gl.bindVertexArray(null); this.lines.set(id, { vao, buf, n: out.length / 8, color: o.color || [1, 1, 1, 1], width: o.width || 1, flow: o.flow || 0, z: o.z || 0, show: true }); this.dirty = true;
+    let sb = null; if (o.spans) { sb = gl.createBuffer(); l = gl.getAttribLocation(this.pl.p, 'iv'); gl.bindBuffer(gl.ARRAY_BUFFER, sb); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(span), gl.STATIC_DRAW); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.vertexAttribDivisor(l, 1); }
+    gl.bindVertexArray(null); this.lines.set(id, { sb, year: o.year, vao, buf, n: out.length / 8, color: o.color || [1, 1, 1, 1], width: o.width || 1, flow: o.flow || 0, z: o.z || 0, show: true }); this.dirty = true;
   }
-  removeLines(id) { const l = this.lines.get(id); if (l) { this.gl.deleteBuffer(l.buf); this.gl.deleteVertexArray(l.vao); this.lines.delete(id); this.dirty = true; } }
+  removeLines(id) { const l = this.lines.get(id); if (l) { this.gl.deleteBuffer(l.buf); if (l.sb) this.gl.deleteBuffer(l.sb); this.gl.deleteVertexArray(l.vao); this.lines.delete(id); this.dirty = true; } }
   addPoints(id, arr) { // [lon,lat,[r,g,b,a],size]
     const gl = this.gl, d = new Float32Array(arr.length * 8); arr.forEach((p, i) => { d.set(xyz(p[0], p[1], 1.0003), i * 8); d.set(p[2], i * 8 + 3); d[i * 8 + 7] = p[3]; });
     this.removePoints(id); const vao = gl.createVertexArray(), buf = gl.createBuffer(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, d, gl.STATIC_DRAW);
@@ -207,13 +225,13 @@ export class Globe {
   draw() {
     const gl = this.gl, { u } = this.pg; gl.viewport(0, 0, this.cv.width, this.cv.height); gl.disable(gl.BLEND); gl.useProgram(this.pg.p); this.cam(u);
     gl.uniform3fv(u.sun, this.sun); gl.uniform1f(u.theme, this.theme); gl.uniform1f(u.lights, this.lights); gl.uniform1f(u.surfMix, this.surfMix); gl.uniform1f(u.fillOn, this.fillOn); gl.uniform1f(u.borders, this.borders); gl.uniform1f(u.dayNight, this.dayNight);
-    gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
+    gl.uniform1f(u.alt, this.alt); gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
     gl.uniform1f(u.hover, this.hover); gl.uniform1f(u.sel, this.sel);
     ['day', 'night', 'ids', 'glow', 'surf', 'lut'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[k]); gl.uniform1i(u[k], i); });
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(this.vq); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.pl.p); this.cam(this.pl.u); const s = this.dpr * this.quality;
-    for (const l of [...this.lines.values()].sort((a, b) => a.z - b.z)) { if (!l.show || !l.n) continue; const c = typeof l.color === 'function' ? l.color(this) : l.color; if (c[3] <= 0) continue; gl.uniform4fv(this.pl.u.color, c); gl.uniform1f(this.pl.u.width, (typeof l.width === 'function' ? l.width(this) : l.width) * s); gl.uniform1f(this.pl.u.flow, l.flow); gl.uniform1f(this.pl.u.time, (this.time * .45) % 1); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
+    for (const l of [...this.lines.values()].sort((a, b) => a.z - b.z)) { if (!l.show || !l.n) continue; const c = typeof l.color === 'function' ? l.color(this) : l.color; if (c[3] <= 0) continue; gl.uniform4fv(this.pl.u.color, c); gl.uniform1f(this.pl.u.width, (typeof l.width === 'function' ? l.width(this) : l.width) * s); gl.uniform1f(this.pl.u.flow, l.flow); gl.uniform1f(this.pl.u.year, l.year ? l.year() : 0); gl.uniform1f(this.pl.u.time, (this.time * .45) % 1); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.points.size) { gl.useProgram(this.pp.p); this.cam(this.pp.u); gl.uniform1f(this.pp.u.scale, s * Math.max(.75, Math.min(2.1, Math.pow(this.ppd / 8, .32)))); for (const p of this.points.values()) { gl.bindVertexArray(p.vao); gl.drawArrays(gl.POINTS, 0, p.n); } }
     gl.bindVertexArray(null);
   }

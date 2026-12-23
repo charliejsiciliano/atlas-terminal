@@ -32,10 +32,10 @@ const cut = a => { // drop the artificial edges along the date line and the sout
   if (cur.length > 1) out.push(cur); return out;
 };
 export const allLines = T => T.arcs.flatMap(cut);
-export function innerLines(T) {
+export function innerLines(T, keep = () => true) {
   const use = new Map(), walk = (x, f) => Array.isArray(x) ? x.forEach(y => walk(y, f)) : f(x < 0 ? ~x : x);
   for (const f of T.feats) walk(f.arcs, i => { const s = use.get(i) || []; s.push(f.p.iso); use.set(i, s); });
-  return [...use].filter(([, s]) => s.length > 1 && s[0] === s[1]).flatMap(([i]) => cut(T.arcs[i]));
+  return [...use].filter(([, s]) => s.length > 1 && s[0] === s[1] && keep(s[0])).flatMap(([i]) => cut(T.arcs[i]));
 }
 export const outline = f => f.polys.flatMap(p => p.rs.flatMap(cut));
 const inRing = (r, x, y) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[i], b = r[j]; if ((a[1] > y) !== (b[1] > y) && x < (b[0] - a[0]) * (y - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };

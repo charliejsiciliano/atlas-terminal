@@ -36,12 +36,14 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 | `js/app.js` | Maps, legend, clicking, side panel, search, settings |
 | `js/stocks.js` | Company list and company pages |
 | `js/events.js`, `js/live.js` | Live events, prices and news |
-| `js/web.js` | The connections view: trade and company lines all at once |
-| `js/sound.js` | Interface sounds. `snd/` holds the same sounds as files, for Safari |
+| `js/web.js` | The connections view: trade and company lines all at once, and the 1850 to today time view |
+| `js/sound.js` | Plays the sounds in `snd/` |
+| `tex/ids.bin` | Which country each map pixel belongs to, as zlib-packed bytes. Not a picture, because iPhones alter pixel values when they open one. `tex/ids.png` is the backup for old browsers |
 | `js/compare.js`, `js/charts.js` | Comparison screen and charts |
 | `data/indicators.json` | The list of statistics. Add a World Bank code here to add a map |
 | `data/wdi/` | One file per statistic, every country and year |
 | `data/co/` | One file per company, plus store locations |
+| `data/x/history.json` | Country pairs trading $4 billion or more a year in today's money, 1850 to 2014 |
 | `data/x/` | Cities, ports, plants, cables, conflicts, company index |
 | `scripts/update_data.py` | Weekly country refresh |
 | `scripts/build_companies.py` | Weekly company refresh |
@@ -54,6 +56,6 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 
 ## Data and credits
 
-World Bank WDI (CC BY 4.0). Our World in Data (CC BY 4.0). V-Dem v16. CIA World Factbook (public domain). IMF WEO. Central banks and S&P via Wikipedia (CC BY-SA). Wikipedia Current Events (CC BY-SA). USGS and NASA EONET (public domain). SEC EDGAR and EPA Toxics Release Inventory (public domain). Wikidata (CC0). OpenStreetMap contributors (ODbL). TradingView widgets. Natural Earth (public domain). NASA Blue Marble and night lights (public domain). Köppen-Geiger grid via kgcpy. WRI Global Power Plant Database (CC BY 4.0). OurAirports (public domain). Countries States Cities Database (ODbL). Tectonic plates: Bird 2003, digitized by Hugo Ahlenius (ODC-BY). Shipping lanes: newzealandpaul/Shipping-Lanes, from a CIA map. US EIA.
+Historical trade: RICardo project (ODbL) to 1938; CEPII TRADHIST, Fouquin and Hugot 2016 (Etalab 2.0) from 1946; prices adjusted with the Minneapolis Fed US CPI. `data/x/history.json` is derived from RICardo and is shared under the ODbL. World Bank WDI (CC BY 4.0). Our World in Data (CC BY 4.0). V-Dem v16. CIA World Factbook (public domain). IMF WEO. Central banks and S&P via Wikipedia (CC BY-SA). Wikipedia Current Events (CC BY-SA). USGS and NASA EONET (public domain). SEC EDGAR and EPA Toxics Release Inventory (public domain). Wikidata (CC0). OpenStreetMap contributors (ODbL). TradingView widgets. Natural Earth (public domain). NASA Blue Marble and night lights (public domain). Köppen-Geiger grid via kgcpy. WRI Global Power Plant Database (CC BY 4.0). OurAirports (public domain). Countries States Cities Database (ODbL). Tectonic plates: Bird 2003, digitized by Hugo Ahlenius (ODC-BY). Shipping lanes: newzealandpaul/Shipping-Lanes, from a CIA map. US EIA.
 
 For learning, not investment advice.

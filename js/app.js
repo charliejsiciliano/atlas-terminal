@@ -4,8 +4,8 @@ import { PAL, line, showTip, hideTip } from './charts.js';
 import { openCompare } from './compare.js';
 import { openAbout } from './about.js';
 import { openEvents } from './events.js';
-import { web, syncWeb, webBox, toggleWeb, webKey, webHover } from './web.js';
-import { say, whoosh, soundOn, setSound, testSound, ambOn, ambient } from './sound.js';
+import { web, syncWeb, webBox, toggleWeb, webKey, webHover, startTime, endTime, playPause } from './web.js';
+import { say, whoosh, soundOn, setSound, ambOn, ambient } from './sound.js';
 import { openStocks, openCompany, searchCompanies } from './stocks.js';
 
 export const RAMP = {
@@ -65,7 +65,7 @@ async function refresh() {
   G.pulse = has('conflicts') || S.mode === 'events'; applyFill();
 }
 function applyView() {
-  const v = S.view; G.borders = v.borders; const b = G.lines.get('world'); if (b) b.show = !!v.borders; const s = G.lines.get('states'); if (s) s.show = !!v.states; G.dayNight = v.daynight;
+  const v = S.view; G.borders = v.borders; const b = G.lines.get('world'); if (b) b.show = !!v.borders; for (const k of ['states', 'states2']) { const s = G.lines.get(k); if (s) s.show = !!v.states; } G.dayNight = v.daynight;
   if (v.disputed && !G.lines.has('disputed')) load('data/x/disputed.json').then(d => { G.addLines('disputed', d.flatMap(r => r.slice(1)), { r: 1.0006, color: [1, .82, .4, 1], width: 2, dash: 1, z: 3 }); G.lines.get('disputed').show = !!S.view.disputed; }); else if (G.lines.has('disputed')) G.lines.get('disputed').show = !!v.disputed; if (v.autospin && !S.sel) G.spin = true; if (!v.autospin) G.spin = false; G.dirty = true;
 }
 // value of a map for a country, at the chosen year
@@ -146,7 +146,8 @@ function paint(c, g) {
 }
 async function onMove() {
   if (G.alt < 1.5 && !cities) { cities = []; cities = (await load('data/x/cities.json')).sort((a, b) => a[6] - b[6] || b[4] - a[4]); G.dirty = true; }
-  if (G.alt < 1.15 && !stLoading) { stLoading = true; states = decode(await load('geo/states.json'), 's'); G.addLines('states', innerLines(states), { r: 1.0003, width: .9, z: 1, color: g => { const a = Math.max(0, Math.min(1, (1.2 - g.alt) / .5)); return g.fillOn >= 1 && !S.mode ? [.02, .05, .1, .45 * a] : [...accent(), .42 * a]; } }); G.lines.get('states').show = !!S.view.states; }
+  if (G.alt < 1.15 && !stLoading) { stLoading = true; states = decode(await load('geo/states.json'), 's'); const ar = {}; for (const f of states.feats) { const o = ar[f.p.iso] ||= [0, 0]; o[0] += f.p.a || 0; o[1]++; } const tiny = i => ar[i][1] > 25 && ar[i][0] / ar[i][1] < 1300; // countries cut into very small pieces wait until you are close
+    const col = (far, span) => g => { const a = Math.max(0, Math.min(1, (far - g.alt) / span)); return g.fillOn >= 1 && !S.mode ? [.02, .05, .1, .45 * a] : [...accent(), .42 * a]; }; G.addLines('states', innerLines(states, i => !tiny(i)), { r: 1.0003, width: .9, z: 1, color: col(1.2, .5) }); G.addLines('states2', innerLines(states, tiny), { r: 1.0003, width: .8, z: 1, color: col(.13, .05) }); G.lines.get('states2').show = !!S.view.states; G.lines.get('states').show = !!S.view.states; }
 }
 
 // ------------------------------------------------ picking
@@ -241,13 +242,13 @@ export function go(k) { if (k === 'compare') return openCompare(S.sel); if (k ==
 function settings(open) {
   const el = $('#set'); el.hidden = !open; $('#gear').setAttribute('aria-expanded', open); $('#gear').classList.toggle('on', open); if (!open) return; const tg = (id, n) => `<button class="sw2 ${S.view[id] ? 'on' : ''}" data-vw="${id}" role="switch" aria-checked="${!!S.view[id]}"><span>${n}</span><i></i></button>`;
   const sw = (id, n, v) => `<button class="sw2 ${v ? 'on' : ''}" data-sw="${id}" role="switch" aria-checked="${v}"><span>${n}</span><i></i></button>`;
-  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${sw('snd', 'Sounds', soundOn())}${soundOn() ? '<div class="tsnd"><button data-snd>Play a test sound</button><span role="status"></span></div>' : ''}${sw('amb', 'Space hum in the background', ambOn())}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About this site and its data</button>`;
+  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${sw('snd', 'Sounds', soundOn())}${sw('amb', 'Space hum in the background', ambOn())}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About this site and its data</button>`;
 }
 function wire() {
   document.addEventListener('click', e => {
-    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find')) $('#hits').hidden = true; if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !d.sw && !('snd' in d) && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
+    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find')) $('#hits').hidden = true; if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !d.sw && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
     if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
-    else if (t.id === 'gear') settings($('#set').hidden); else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if (d.sw) { d.sw === 'snd' ? setSound(!soundOn()) : ambient(!ambOn()); settings(true); } else if ('web' in d) { if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('snd' in d) testSound().then(m => { const x = $('.tsnd span'); if (x) x.textContent = m; }); else if (d.wk) { webKey(d.wk); settings(true); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
+    else if (t.id === 'gear') settings($('#set').hidden); else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if (d.sw) { d.sw === 'snd' ? setSound(!soundOn()) : ambient(!ambOn()); settings(true); } else if ('web' in d) { if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('time' in d) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); settings(false); startTime(); } else if ('tplay' in d) playPause(); else if ('tend' in d) { endTime(); syncWeb(); } else if (d.wk) { webKey(d.wk); settings(true); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
     else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } 
     else if (t.parentNode.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
   });
@@ -266,7 +267,7 @@ async function start() {
   try { G = new Globe($('#gl'), $('#ov')); } catch (e) { $('#bt').textContent = e.message === 'webgl2' ? 'This browser has 3D graphics (WebGL 2) turned off. Try an up to date Chrome, Edge, Safari or Firefox.' : 'The globe could not start. Reload the page.'; console.error(e); return; }
   G.lon = -(new Date().getTimezoneOffset() / 4) + 14; G.lat = 24; G.alt = G.homeAlt(); if (S.view.autospin === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) { G.spin = false; S.view.autospin = 0; }
   try {
-    const first = [boot(), G.loadTex('day', 'tex/day2k.jpg'), G.loadTex('night', 'tex/night4k.jpg', { gray: 1 }), G.loadTex('ids', 'tex/ids.png', { gray: 1, nearest: 1 }), G.loadTex('glow', 'tex/glow.jpg', { gray: 1 })]; let n = 0; first.forEach(p => p.then(() => pr(++n / first.length * 100))); await Promise.all(first);
+    const first = [boot(), G.loadTex('day', 'tex/day2k.jpg'), G.loadTex('night', 'tex/night4k.jpg', { gray: 1 }), G.loadIds('tex/ids.bin'), G.loadTex('glow', 'tex/glow.jpg', { gray: 1 })]; let n = 0; first.forEach(p => p.then(() => pr(++n / first.length * 100))); await Promise.all(first);
   } catch (e) { console.error(e); $('#bt').textContent = 'The map data did not load. Check your connection and reload.'; return; }
   G.addLines('world', allLines(DB.topo), { r: 1.0002, width: g => g.fillOn >= 1 || g.surfMix ? .9 : Math.min(1.25, .55 + .7 / (g.alt + .35)), z: 2, color: g => (g.fillOn >= 1 || g.surfMix) && !S.mode ? (g.theme ? [0, 0, 0, .85] : [.015, .04, .085, .8]) : [...accent(), g.theme ? .85 : Math.min(.9, .34 + .5 / (g.alt + .5))] });
   const fly = G.flyTo.bind(G); G.flyTo = (a, b, c, ms = 1300) => { if (Math.hypot(wrap(a - G.lon), b - G.lat) > 9 || Math.abs(Math.log((c || G.alt) / G.alt)) > .6) whoosh(ms); fly(a, b, c, ms); }; G.painters.push(paint); G.on = { hover: onHover, click: onClick, move: onMove, leave: () => { hideTip(); webHover(0); if (G.hover) { G.hover = 0; G.dirty = true; } } };
