@@ -1,6 +1,7 @@
 // Loading, geometry decoding, number formatting.
 export const $ = (s, r = document) => r.querySelector(s);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export const slug = n => n.normalize('NFKD').replace(/[^\x00-\x7f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const cache = new Map();
 const REL = ''; // stamped when the site is published, so browsers never mix two releases
 export const load = p => { if (!cache.has(p)) cache.set(p, fetch(p + REL).then(r => { if (!r.ok) throw new Error(p); return r.json(); }).catch(e => { cache.delete(p); throw e; })); return cache.get(p); };

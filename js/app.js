@@ -1,5 +1,6 @@
 import { Globe, arc, path, xyz, wrap } from './globe.js';
 import { $, esc, load, DB, boot, decode, allLines, innerLines, outline, hit, fmt, val, series, pts, at, REGIME, RT, big } from './data.js';
+import { RAMP, CAT, catKey, bins, colorOf } from './colors.js';
 import { PAL, line, showTip, hideTip } from './charts.js';
 import { openCompare } from './compare.js';
 import { openAbout } from './about.js';
@@ -7,19 +8,9 @@ import { openEvents } from './events.js';
 import { web, syncWeb, webBox, toggleWeb, webKey, webHover, startTime, endTime, playPause } from './web.js';
 import { say, whoosh, volume, setVolume, PACKS, packOn, setPack, HUMS, humOn, setHum, humVolume, setHumVolume } from './sound.js';
 import { openStocks, openCompany, searchCompanies } from './stocks.js';
+import { startRoutes, sync, share, shareButton } from './route.js';
+import { fold, also, score, near as close } from './names.js';
 
-export const RAMP = {
-  economy: ['#123a73', '#1757ac', '#2370cd', '#338ced', '#6aabf1', '#9dc8f7', '#bddafb'], people: ['#3b2a78', '#4f3aa0', '#6a4fc6', '#8469de', '#a18cec', '#bfb0f5', '#d6cdf9'],
-  politics: ['#5f1c1a', '#8a2825', '#b43833', '#da5450', '#ea7d78', '#f3a9a5', '#f8c8c5'], nature: ['#0d4227', '#12603a', '#1a804a', '#2f9f60', '#62ba84', '#97d3ac', '#bfe6cc'],
-  resources: ['#59300a', '#7c450c', '#a55e0f', '#c87a1a', '#e29b42', '#efbf80', '#f6d6ab'], rain: ['#4a3f2a', '#4d5a52', '#3c6f7e', '#2f86ad', '#4aa3d4', '#86c4e8', '#b9e0f4'], div: ['#c93f40', '#e0817d', '#a58482', '#6f7a86', '#6fa3da', '#338ced', '#a8d0fb'],
-};
-const CAT = {
-  rating: [['AAA to AA-', '#2e8bea'], ['A range', '#59b7b0'], ['BBB range', '#9bbf5a'], ['BB range', '#e0b040'], ['B range', '#e3803a'], ['CCC or default', '#cf4444']], regime: [['Closed autocracy', '#a63237'], ['Electoral autocracy', '#e08a52'], ['Electoral democracy', '#79b4e8'], ['Liberal democracy', '#2370cd']],
-  govtype: [['Presidential republic', '#338ced'], ['Parliamentary republic', '#00a888'], ['Semi-presidential republic', '#6f7fe0'], ['Constitutional monarchy', '#d28e05'], ['Ruling monarchy', '#e76624'], ['One-party communist', '#d03f46'], ['One-party state', '#8d2f35'], ['Theocracy', '#e24d8b'], ['Transitional or military', '#8b7763'], ['Territory', '#5f6b78']],
-  religion: [['Christianity', '#338ced'], ['Islam', '#0f9d58'], ['Hinduism', '#e76624'], ['Buddhism', '#d9a514'], ['Judaism', '#9887ef'], ['Folk or traditional', '#e24d8b'], ['No religion', '#7c8794']],
-  language: [['English', '#338ced'], ['Spanish', '#e76624'], ['French', '#9887ef'], ['Arabic', '#0f9d58'], ['Portuguese', '#d28e05'], ['Russian', '#d03f46'], ['Chinese', '#e24d8b'], ['Other', '#5f6b78']],
-};
-const catKey = (id, v) => id === 'rating' ? (v <= 3 ? 0 : v <= 6 ? 1 : v <= 9 ? 2 : v <= 12 ? 3 : v <= 15 ? 4 : 5) : id === 'regime' ? v : Math.max(-1, CAT[id].findIndex(c => c[0] === v)) < 0 ? CAT[id].length - 1 : CAT[id].findIndex(c => c[0] === v);
 const CATS = [['economy', 'Economy'], ['people', 'People'], ['politics', 'Politics'], ['nature', 'Nature'], ['resources', 'Resources'], ['view', 'View']];
 const OV = [ // things drawn on top of the globe
   { id: 'borders', cat: 'view', name: 'Country borders', desc: 'Glowing outlines around every country.', view: 1 }, { id: 'states', cat: 'view', name: 'States and provinces', desc: 'Appear as you zoom in.', view: 1 }, { id: 'labels', cat: 'view', name: 'Country and city names', desc: 'Appear as you zoom in.', view: 1 },
@@ -47,6 +38,9 @@ export async function toggle(id, on) {
   if (!want) S.act.splice(i, 1); else { if (kind(id) === 'surf') S.act = S.act.filter(a => kind(a.id) !== 'surf'); S.act.push({ id, year: null }); }
   $('#hint').style.opacity = 0; drawTray(); drawLegend(); await refresh();
 }
+export async function setMaps(want) { // show exactly these maps, front one first
+  if (JSON.stringify(want) === JSON.stringify(S.act.map(a => ({ id: a.id, year: a.year })))) return; S.act = want.filter((a, i) => want.findIndex(b => b.id === a.id) === i); if (S.act.length) $('#hint').style.opacity = 0; drawTray(); await refresh(); drawLegend();
+}
 function front(id) { const a = S.act.find(x => x.id === id); S.act = [a, ...S.act.filter(x => x !== a)]; drawLegend(); refresh(); drawTray(); }
 const dataActs = () => S.act.filter(a => kind(a.id) === 'data');
 async function refresh() {
@@ -70,14 +64,6 @@ function applyView() {
 }
 // value of a map for a country, at the chosen year
 const mv = (a, iso) => a.year && a.s ? at(a.s[iso], a.year) : val(a.id, iso);
-export function bins(a) {
-  const m = DB.indBy[a.id]; if (CAT[a.id]) return null; const v = DB.countries.map(c => val(a.id, c.id)).filter(x => x != null).sort((p, q) => p - q); // the latest year sets the scale for every year, so colors can be compared as time moves
-  if (!v.length) return { cut: [], ramp: RAMP.economy, v };
-  if (m.scale === 'd') { const ab = v.map(Math.abs).sort((p, q) => p - q), q = f => ab[Math.floor(f * (ab.length - 1))], s = nice(q(.88)), t = nice(q(.55)), u = nice(q(.18)) || s / 10; return { cut: [-s, -t, -u, u, t, s], ramp: RAMP.div, v }; }
-  const nz = v.filter(x => x > 0), src = nz.length >= 12 && v[0] >= 0 ? nz : v; const cut = [1, 2, 3, 4, 5, 6].map(k => nice(src[Math.floor(k / 7 * (src.length - 1))])); return { cut: [...new Set(cut)], ramp: a.id === 'rain' ? RAMP.rain : RAMP[m.cat], v };
-}
-function nice(x) { if (!x) return 0; const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 1); return Math.round(x / p) * p; }
-export function colorOf(a, v, b) { if (CAT[a.id]) return CAT[a.id][catKey(a.id, v)][1]; let i = b.cut.findIndex(c => v < c); if (i < 0) i = b.cut.length; const n = b.ramp.length; return b.ramp[b.cut.length >= n - 1 ? i : Math.round(i / b.cut.length * (n - 1))]; }
 // colors for alliances that are on: each keeps its own unless it looks too much like one already showing
 const SPARE = ['#338ced', '#f2c230', '#ff7ab8', '#35c2ae', '#e76624', '#9887ef', '#8dd35f', '#ffffff'];
 function groupColors() { const out = {}, used = new Set(), data = dataActs().length; for (const a of S.act) if (kind(a.id) === 'group') { const want = data ? null : meta(a.id).color, far = x => [...used].every(u => Math.hypot(...rgb(u).map((v, i) => v - rgb(x)[i])) > (data ? 60 : 125)), c = want && far(want) ? want : (data ? [...EDGE, ...SPARE] : SPARE).find(far) || SPARE.find(x => !used.has(x)) || SPARE[0]; used.add(c); out[a.id] = c; } return out; }
@@ -124,7 +110,7 @@ async function playYears(id) {
   try { a.s = await series(id); } catch { return stopYears(); } if (S.play !== P) return; const lo = Math.max(m.y0, m.y1 - 45), ms = Math.max(170, Math.min(520, 9000 / (m.y1 - lo))); if (!a.year) a.year = lo; showYear(a);
   const step = () => { if (S.play !== P) return; if (S.mode || !S.act.includes(a)) return stopYears(); const y = a.year + 1; a.year = y >= m.y1 ? null : y; showYear(a); if (!(y % 10)) say('tick'); if (!a.year) return stopYears(); P.t = setTimeout(step, ms); }; P.t = setTimeout(step, ms * 1.6);
 }
-function drawLegend() {
+function drawLegend() { sync();
   const el = $('#legend'), ds = dataActs(); if (S.mode) { el.innerHTML = ''; return; }
   const gc = groupColors(); el.innerHTML = [...ds, ...S.act.filter(a => kind(a.id) !== 'data')].map(a => {
     const m = meta(a.id), k = kind(a.id), hd = `<div class="hd">${k === 'group' ? `<i style="background:${gc[a.id]}"></i>` : ''}<span>${esc(m.name)}</span><button class="x" data-rm="${a.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`; let b = '';
@@ -194,9 +180,9 @@ function onClick(x, y, e) {
 // ------------------------------------------------ side panel
 export function panel(html) { $('#hint').style.opacity = 0; const p = $('#panel'); p.innerHTML = html; hideTip(); if (!document.body.classList.contains('open')) say('open'); document.body.classList.add('open'); syncWeb(); offset(); p.querySelector('.pb')?.scrollTo(0, 0); }
 function offset() { const o = document.body.classList.contains('open'), m = innerWidth <= 760; G.setOffset(o && !m ? -200 : 0, o && m ? innerHeight * .25 : 0); }
-export function closePanel(keep) { if (document.body.classList.contains('open')) say('close'); document.body.classList.remove('open'); if (S.mode) { S.mode = S.pins = S.stock = S.tips = S.co = null; $('#panel').onclick = null; clearTimeout(S.timer); for (const k of [...G.lines.keys()]) if (k.startsWith('co')) G.removeLines(k); for (const k of [...G.points.keys()]) if (k.startsWith('co')) G.removePoints(k); if (location.hash) history.replaceState(null, '', location.pathname + location.search); G.pulse = S.act.some(a => a.id === 'conflicts'); applyFill(); } S.sel = S.st = null; G.sel = 0; G.removeLines('sel'); G.removeLines('trx'); G.removeLines('trm'); offset(); syncWeb(); drawLegend(); mark(); G.lastTouch = performance.now(); }
+export function closePanel(keep) { if (document.body.classList.contains('open')) say('close'); document.body.classList.remove('open'); if (S.mode) { S.mode = S.pins = S.stock = S.tips = S.co = null; $('#panel').onclick = null; clearTimeout(S.timer); for (const k of [...G.lines.keys()]) if (k.startsWith('co')) G.removeLines(k); for (const k of [...G.points.keys()]) if (k.startsWith('co')) G.removePoints(k); G.pulse = S.act.some(a => a.id === 'conflicts'); applyFill(); } S.sel = S.st = null; G.sel = 0; G.removeLines('sel'); G.removeLines('trx'); G.removeLines('trm'); offset(); syncWeb(); drawLegend(); mark(); G.lastTouch = performance.now(); }
 const mark = () => document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === S.mode));
-const head = (t, s) => `<div class="ph"><h2>${esc(t)}</h2><button class="close" data-close aria-label="Close">×</button><p>${s}</p></div>`;
+const head = (t, s, link = true) => `<div class="ph"><h2>${esc(t)}</h2>${link ? shareButton : ''}<button class="close" data-close aria-label="Close">×</button><p>${s}</p></div>`;
 export { head, mark };
 function outlineSel(f) { G.addLines('sel', outline(f), { r: 1.0008, color: S.term ? [1, .8, .45, 1] : [1, 1, 1, 1], width: 1.15, z: 5 }); }
 export function openCountry(iso, tab = 'rank', fly = true) {
@@ -238,24 +224,27 @@ function openState(f) {
   const s = f.p, c = DB.by[s.iso]; S.sel = s.iso; S.st = f; G.sel = 0; outlineSel(f); const e = Math.max(1, Math.sqrt(s.a) / 111 * 1.5); G.flyTo(s.lo, s.la, Math.max(.075, Math.min(1, .0326 * e * 1.55)));
   const np = states.feats.filter(x => x.p.iso === s.iso && x.p.p).sort((a, b) => b.p.p - a.p.p), rk = np.findIndex(x => x === f) + 1, tot = val('pop', s.iso);
   const r = [['Population', s.p && s.p.toLocaleString() + (rk && np.length > 4 && np.length >= states.feats.filter(x => x.p.iso === s.iso).length * .85 ? ` (#${rk} in ${c.n})` : '')], ['Share of country', s.p && tot > s.p && fmt(s.p / tot * 100, 'pct') + ' of the population'], ['GDP', s.g && '$' + big(s.g * 1e6, 2) + ' in 2025'], ['GDP per person', s.g && s.p && '$' + Math.round(s.g * 1e6 / s.p).toLocaleString()], ['Area', s.a.toLocaleString() + ' km²'], ['Density', s.p && Math.round(s.p / s.a).toLocaleString() + ' people per km²'], ['Capital', s.k], ['Biggest cities', s.c && s.c.map(x => x[0]).join(', ')], ['Power plants', s.pw && `${s.pw[0].toLocaleString()} plants, ${s.pw[1].toLocaleString()} MW`], ['Major airports', s.ap]].filter(x => x[1]);
-  panel(head(s.n, `${esc(s.t || 'Region')} in ${esc(c.n)}`) + `<div class="acts"><button class="btn go" data-c="${s.iso}">${esc(c.n)}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Census and Wikidata estimates, Natural Earth, WRI power plants (to 2021)${s.g ? ', US Bureau of Economic Analysis via Wikipedia' : ''}</div></div>`); drawLegend();
+  panel(head(s.n, `${esc(s.t || 'Region')} in ${esc(c.n)}`, false) + `<div class="acts"><button class="btn go" data-c="${s.iso}">${esc(c.n)}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Census and Wikidata estimates, Natural Earth, WRI power plants (to 2021)${s.g ? ', US Bureau of Economic Analysis via Wikipedia' : ''}</div></div>`); drawLegend();
 }
 function openCity(t) {
   const c = DB.by[t[3]], st = states?.feats[t[7]]?.p; S.sel = t[3]; S.st = null; G.sel = 0; G.removeLines('sel'); G.flyTo(t[1], t[2], Math.min(G.alt, .28));
   const P = xyz(t[1], t[2]), sun = P[0] * G.sun[0] + P[1] * G.sun[1] + P[2] * G.sun[2], solar = new Date(Date.now() + t[1] * 240000); const d = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 6371;
   load('data/x/airports.json').then(A => { let b = null, bd = 1e9; for (const a of A) { const k = d(P, xyz(a[1], a[2])); if (k < bd) { bd = k; b = a; } } const r = [['Metro population', t[4] ? 'About ' + fmt(t[4], 'int') : null], ['Status', ['', 'State or regional capital', 'National capital'][t[5]]], ['State or region', st?.n], ['Right now', sun > .1 ? 'Daytime' : sun > -.1 ? 'Around sunrise or sunset' : 'Night'], ['Sun time', solar.toISOString().slice(11, 16) + ' by the sun, not the clock'], ['Nearest big airport', b && `${b[0]}${b[3] ? ` (${b[3]})` : ''}, ${Math.round(bd)} km`], ['Coordinates', `${Math.abs(t[2]).toFixed(2)}°${t[2] < 0 ? 'S' : 'N'}, ${Math.abs(t[1]).toFixed(2)}°${t[1] < 0 ? 'W' : 'E'}`]].filter(x => x[1]);
-    panel(head(t[0], `City in ${esc(c?.n || '')}`) + `<div class="acts"><button class="btn go" data-c="${t[3]}">${esc(c?.n || '')}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Natural Earth (rounded metro estimates), OurAirports</div></div>`); }); drawLegend();
+    panel(head(t[0], `City in ${esc(c?.n || '')}`, false) + `<div class="acts"><button class="btn go" data-c="${t[3]}">${esc(c?.n || '')}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Natural Earth (rounded metro estimates), OurAirports</div></div>`); }); drawLegend();
 }
 
 // ------------------------------------------------ search
 let hl = [], hs = 0;
+const who = x => { x = fold(x || ''); return x.length > 1 && DB.countries.find(c => c.id.toLowerCase() === x || fold(c.n) === x || also('c', c.id).includes(x))?.id; }, showMap2 = id => toggle(id, true).then(() => front(id));
 async function find(q) {
-  q = q.trim().toLowerCase(); const el = $('#hits'); if (!q) { el.hidden = true; return; } if (!cities?.length) { cities = (await load('data/x/cities.json')).sort((a, b) => a[6] - b[6] || b[4] - a[4]); }
-  const sc = n => { n = n.toLowerCase(); return n === q ? 0 : n.startsWith(q) ? 1 : n.includes(' ' + q) ? 2 : n.includes(q) ? 3 : 9; }, A = [];
-  for (const c of DB.countries) { const s = c.id.toLowerCase() === q || ({ us: 'USA', uk: 'GBR', uae: 'ARE', america: 'USA', britain: 'GBR' })[q] === c.id ? 0 : sc(c.n); if (s < 9) A.push([s, c.n, 'Country', () => openCountry(c.id), 0]); }
-  for (const m of [...DB.ind, ...OV.filter(o => !o.view), ...DB.groups]) { const s = sc(m.name); if (s < 9) A.push([s + .3, m.name, 'Map', () => { if (S.mode) closePanel(); toggle(m.id, true); }, 0]); }
-  for (const c of await searchCompanies(q)) A.push([c[0] + .2, c[1], c[2], () => openCompany(c[2]), 0]);
-  let n = 0; for (const t of cities) { const s = sc(t[0]); if (s < 3) { A.push([s + .5, t[0], nm(t[3]), () => openCity(t), n]); if (++n > 40) break; } }
+  q = q.trim(); const el = $('#hits'); if (!q) { el.hidden = true; return; } if (!cities?.length) { cities = (await load('data/x/cities.json')).sort((a, b) => a[6] - b[6] || b[4] - a[4]); }
+  q = fold(q); const A = [], comp = await searchCompanies(q), maps = [...DB.ind, ...OV.filter(o => !o.view), ...DB.groups], showMap = id => { if (S.mode) closePanel(); toggle(id, true).then(() => kind(id) === 'data' && front(id)); };
+  const places = m => { for (const c of DB.countries) { const s = c.id.toLowerCase() === q ? 0 : m(q, c.n, also('c', c.id)); if (s < 9) A.push([s, c.n, 'Country', () => openCountry(c.id), -(val('pop', c.id) || 0) / 1e10]); } for (const x of maps) { const s = m(q, x.name, also('m', x.id)); if (s < 9) A.push([s + .3, x.name, 'Map', () => showMap(x.id), 0]); } };
+  const pair = [...new Set(q.split(/\s+(?:vs\.?|versus|and|&)\s+|\s*,\s*/).map(x => who(x)))]; if (pair.length > 1 && pair.length < 9 && pair.every(Boolean)) A.push([-2, 'Compare ' + pair.map(nm).join(', '), 'Compare', () => { S.cmp = pair; openCompare(); }, 0]);
+  const w = q.replace(/\b(of|in|the|for)\b/g, ' ').trim().split(/\s+/); for (let k = 1; k < w.length; k++) for (const [a, b] of [[w.slice(0, k), w.slice(k)], [w.slice(k), w.slice(0, k)]]) { const c = who(a.join(' ')); if (!c) continue; const t = b.join(' '); for (const x of DB.ind) { const s = score(t, x.name, also('m', x.id)), v = val(x.id, c); if (s < 2 && v != null) A.push([s - 1.5, `${nm(c)}: ${x.name}`, fmt(v, x.unit, 1), () => { openCountry(c); showMap2(x.id); }, 0]); } }
+  places(score); for (const c of comp) A.push([c[0] + .2, c[1], c[2], () => openCompany(c[2]), 0]);
+  let n = 0; for (const t of cities) { const s = score(q, t[0]); if (s < 3) { A.push([s + .5, t[0], nm(t[3]), () => openCity(t), n]); if (++n > 40) break; } }
+  if (!A.length || (A.every(a => a[0] >= 3) && q.length > 4)) { places(close); for (const c of await searchCompanies(q, close)) A.push([c[0] + .2, c[1], c[2], () => openCompany(c[2]), 0]); if (!A.some(a => a[0] < 5.5)) for (const t of cities) { if (t[4] < 3e5 && t[5] < 2) continue; const s = close(q, t[0]); if (s < 5.5) A.push([s + .5, t[0], nm(t[3]), () => openCity(t), 0]); } }
   hl = A.sort((a, b) => a[0] - b[0] || a[4] - b[4]).slice(0, 8); hs = 0; el.hidden = false; el.innerHTML = hl.length ? hl.map((h, i) => `<button data-h="${i}" class="${i ? '' : 'on'}"><span>${esc(h[1])}</span><small>${esc(h[2])}</small></button>`).join('') : '<button disabled>No results</button>';
 }
 const finding = on => { if (on === document.body.classList.contains('finding')) return; document.body.classList.toggle('finding', on); $('#sb').setAttribute('aria-expanded', on); if (on) $('#q').focus(); else { $('#q').value = ''; $('#q').blur(); $('#hits').hidden = true; } }; // phones: the search icon opens the box over the tabs
@@ -270,12 +259,12 @@ function soundBox() { // one row in Settings that opens to two volume bars, each
 }
 function settings(open) {
   const el = $('#set'); el.hidden = !open; $('#gear').setAttribute('aria-expanded', open); $('#gear').classList.toggle('on', open); if (!open) return; const tg = (id, n) => `<button class="sw2 ${S.view[id] ? 'on' : ''}" data-vw="${id}" role="switch" aria-checked="${!!S.view[id]}"><span>${n}</span><i></i></button>`;
-  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${soundBox()}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About</button>`;
+  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${soundBox()}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab two" data-share><span>Share this view</span><small></small></button><button class="ab in" data-go="about">About</button>`;
 }
 function wire() {
   document.addEventListener('click', e => {
     const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find,#sb')) { $('#hits').hidden = true; finding(false); } if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !d.pack && !d.hum && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
-    if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
+    if ('share' in d) share(t); else if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
     else if (t.id === 'sb') finding(true); else if (t.id === 'fx') finding(false); else if (t.id === 'gear') { S.snd = false; settings($('#set').hidden); } else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if ('snd' in d) { S.snd = !S.snd; settings(true); } else if (d.pack) { setPack(d.pack); settings(true); } else if (d.hum) { setHum(d.hum); settings(true); } else if ('web' in d || (d.wk && !web.on)) { if (d.wk) { web.trade = d.wk === 'trade'; web.co = !web.trade; } else if (!web.on && !web.trade && !web.co) web.trade = web.co = true; if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('time' in d) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); settings(false); startTime(); } else if ('tplay' in d) playPause(); else if ('tend' in d) { endTime(); syncWeb(); } else if (d.wk) { webKey(d.wk); if (!web.trade && !web.co) toggleWeb(); settings(true); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
     else if (d.yp) playYears(d.yp); else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } 
     else if (t.parentNode.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
@@ -285,10 +274,10 @@ function wire() {
   $('#set').addEventListener('change', e => { if (e.target.id === 'vol') setVolume(+e.target.value, true); });
   $('#legend').addEventListener('change', e => e.target.dataset.y && drawLegend());
   let fp = null; $('#q').addEventListener('input', e => { fp = find(e.target.value); }); $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = e.target; Promise.resolve(fp).then(() => find(b.value)).then(() => goHit(hs)); } else if (e.key === 'Escape') { $('#hits').hidden = true; e.target.blur(); finding(false); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hs = (hs + (e.key === 'ArrowDown' ? 1 : -1) + hl.length) % (hl.length || 1); document.querySelectorAll('#hits button').forEach((b, i) => b.classList.toggle('on', i === hs)); } });
-  addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); finding(true); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) $('#sheet').hidden = true; else if (cat) { cat = null; drawTray(); } else closePanel(); } });
+  addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); finding(true); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) { $('#sheet').hidden = true; sync(); } else if (cat) { cat = null; drawTray(); } else closePanel(); } });
   addEventListener('resize', offset);
   setInterval(() => { G.setSun(); if (S.view.autospin && !G.spin && !S.sel && !S.mode && !cat && $('#sheet').hidden && G.alt > 1.8 && performance.now() - G.lastTouch > 45000) G.spin = true; }, 15000);
-  const hash = () => { const h = location.hash.slice(1); if (['events', 'stocks', 'compare', 'about'].includes(h)) go(h); else if (h.startsWith('stock-')) openCompany(h.slice(6).toUpperCase()); else if (DB.by[h.toUpperCase()]) openCountry(h.toUpperCase()); }; addEventListener('hashchange', hash); if (location.hash) hash();
+  startRoutes();
 }
 function look(term) { S.term = term; document.body.classList.toggle('terminal', term); G.theme = term ? 1 : 0; try { localStorage.setItem('atlas-look', term ? 't' : 'r'); } catch { } if (S.sel) { const f = S.st || DB.shapes[S.sel]; if (f && G.lines.has('sel')) outlineSel(f); } G.dirty = true; }
 

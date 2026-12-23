@@ -6,6 +6,13 @@ export function tv(el, kind, cfg, h) { // official TradingView embeds
   el.innerHTML = '<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div>'; el.style.minHeight = h + 'px';
   const s = document.createElement('script'); s.src = `https://s3.tradingview.com/external-embedding/embed-widget-${kind}.js`; s.async = true; s.textContent = JSON.stringify({ width: '100%', height: h, locale: 'en', colorTheme: 'dark', isTransparent: true, ...cfg }); s.onerror = () => { el.style.minHeight = ''; el.innerHTML = '<p class="none">Live prices did not load.</p>'; }; el.firstChild.append(s);
 }
+let feed = null; // TradingView's News Feed, the box that replaced its old Top Stories one
+export function news(el, set, more) {
+  if (!live) { el.innerHTML = '<p class="none">Live news shows on the published site.</p>'; return; }
+  const sorry = () => { el.innerHTML = `<p class="none"><a href="${more}" target="_blank" rel="noopener">Read the news on TradingView</a></p>`; };
+  feed ||= new Promise((ok, no) => { const s = document.createElement('script'); s.type = 'module'; s.src = 'https://widgets.tradingview-widget.com/w/en/tv-news-feed.js'; s.onload = ok; s.onerror = () => { feed = null; no(); }; document.head.append(s); });
+  const f = document.createElement('tv-news-feed'); for (const [k, v] of Object.entries({ ...set, 'news-type': 'all', theme: 'dark', transparent: '' })) f.setAttribute(k, v); f.style.cssText = 'display:block;height:440px'; el.replaceChildren(f); feed.catch(sorry);
+}
 const j = async (u, ms = 12000) => { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 
 export async function quakes() {

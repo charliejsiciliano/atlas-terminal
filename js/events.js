@@ -3,7 +3,7 @@ import { $, esc, DB } from './data.js';
 import { PAL, line } from './charts.js';
 import { S, G, panel, head, applyFill } from './app.js';
 import { say } from './sound.js';
-import { live, tv, quakes, nature, world, stories, storyOf, ago } from './live.js';
+import { live, news as newsBox, quakes, nature, world, stories, storyOf, ago } from './live.js';
 export const KIND = { conflict: ['Conflicts', '#ef5a4d'], economy: ['Economy', '#3f9bf5'], disaster: ['Disasters', '#e8a01c'], politics: ['Politics', '#a894f5'] };
 const E = { list: [], cat: 'all', days: 3, at: 0, err: [], top: [], story: null };
 async function fetchAll() {
@@ -29,7 +29,7 @@ function draw() {
   if (E.err.length) h += `<p class="mut">${E.err.join(', ').replace(/, ([^,]+)$/, ' and $1')} did not load. Retrying in 5 minutes.</p>`;
   if (E.cat === 'economy') h += '<h3>Market news</h3><div id="mk"></div>';
   h += `${E.at ? `<div class="acts" style="padding:14px 0 0"><button class="btn" data-em>${E.days < 7 ? 'Last 7 days' : 'Latest only'}</button></div>` : ''}<div class="srcs">Wikipedia (CC BY-SA), USGS, NASA EONET${E.cat === 'economy' ? ', TradingView' : ''}</div>`; b.innerHTML = h; b.scrollTop = top;
-  if (E.cat === 'economy') tv($('#mk'), 'timeline', { feedMode: 'market', market: 'stock', displayMode: 'compact' }, 420);
+  if (E.cat === 'economy') newsBox($('#mk'), { 'assets-type': 'stocks' }, 'https://www.tradingview.com/markets/stocks-usa/news/');
 }
 async function tick(first) { if (S.mode !== 'events') return; if (live) { await fetchAll(); if (S.mode !== 'events') return; if (E.cat !== 'story' && (first || !document.querySelector('#panel:hover'))) draw(); G.dirty = true; clearTimeout(S.timer); S.timer = setTimeout(tick, 3e5); } }
 export function openEvents() {

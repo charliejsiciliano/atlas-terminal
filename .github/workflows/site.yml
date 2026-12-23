@@ -14,14 +14,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with: { ref: main }
-      - run: mkdir _site && cp -r index.html css js fonts geo tex data snd _site/ && touch _site/.nojekyll
-      - name: Stamp the release
-        run: |
-          V=$(git rev-parse --short HEAD); cd _site
-          sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#" js/*.js
-          sed -i -E "s#(css/app\.css|js/app\.js)\"#\1?v=$V\"#" index.html
-          sed -i "s#const REL = ''#const REL = '?v=$V'#" js/data.js
-          grep -c "v=$V" index.html js/app.js js/data.js
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q opencv-python-headless pillow numpy
+      - name: Build the site, its pages and preview pictures
+        run: bash scripts/build_site.sh
       - uses: actions/upload-pages-artifact@v3
         with: { path: _site }
       - id: d

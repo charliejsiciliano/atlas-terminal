@@ -59,3 +59,7 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 Historical trade: RICardo project (ODbL) to 1938; CEPII TRADHIST, Fouquin and Hugot 2016 (Etalab 2.0) from 1946; prices adjusted with the Minneapolis Fed US CPI. `data/x/history.json` is derived from RICardo and is shared under the ODbL. World Bank WDI (CC BY 4.0). Our World in Data (CC BY 4.0). V-Dem v16. CIA World Factbook (public domain). IMF WEO. Central banks and S&P via Wikipedia (CC BY-SA). Wikipedia Current Events (CC BY-SA). USGS and NASA EONET (public domain). SEC EDGAR and EPA Toxics Release Inventory (public domain). Wikidata (CC0). OpenStreetMap contributors (ODbL). TradingView widgets. Natural Earth (public domain). NASA Blue Marble and night lights (public domain). Köppen-Geiger grid via kgcpy. WRI Global Power Plant Database (CC BY 4.0). OurAirports (public domain). Countries States Cities Database (ODbL). Tectonic plates: Bird 2003, digitized by Hugo Ahlenius (ODC-BY). Shipping lanes: newzealandpaul/Shipping-Lanes, from a CIA map. US EIA.
 
 For learning, not investment advice.
+
+## Pages, previews and hosting
+`bash scripts/build_site.sh` builds the finished site into `_site`: a real page for every country, map and company (`scripts/pages.mjs`), the preview pictures people see when a link is shared (`scripts/cards.py`), a sitemap, and the offline copy phones keep (`sw.js`).
+The site's address and the visitor counter's key live in `site.json`. Change them there when the site moves, then run the Publish site workflow.

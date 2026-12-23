@@ -3,20 +3,23 @@ import { $, esc, load, DB, big } from './data.js';
 import { arc, xyz } from './globe.js';
 import { PAL, line, columns } from './charts.js';
 import { S, G, panel, head, closePanel, applyFill, mark } from './app.js';
-import { tv } from './live.js';
+import { tv, news } from './live.js';
+import { sync } from './route.js';
+import { also, score, near } from './names.js';
 const FTM = 'https://charliejsiciliano.github.io/follow-the-money/';
 const C = { q: '', sec: '', sort: 'rev', city: null, tab: 'over', off: {}, hot: null };
 const K = { hq: ['Headquarters', '#ffffff'], places: ['Listed in its annual report', '#4da3ff'], fac: ['US factories and plants', '#f08a3c'], wd: ['Other known sites', '#b79bff'], stores: ['Stores and branches', '#2fc4a8'] };
 const usd = m => (m < 0 ? '-$' : '$') + big(Math.abs(m) * 1e6, 1), rgba = (h, a) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).concat(a), nm = i => DB.by[i]?.n || i, pct = v => v < 1 ? v.toFixed(1) + '%' : Math.round(v) + '%';
 let boot = null; const ready = () => boot ||= Promise.all([load('data/x/companies.json'), load('data/x/partners.json'), load('data/x/links.json').catch(() => ({}))]).then(([a, p, l]) => { C.list = a.map(r => ({ t: r[0], n: r[1], sec: r[2], sub: r[3], ll: r[4], rev: r[5], ni: r[6] })); C.by = Object.fromEntries(C.list.map(c => [c.t, c])); C.P = p; C.L = l; });
-export async function searchCompanies(q) { await ready(); if (q.length < 1) return []; const o = []; for (const c of C.list) { const n = c.n.toLowerCase(), t = c.t.toLowerCase(); const s = t === q || n === q ? 0 : n.startsWith(q) ? 1 : t.startsWith(q) && q.length > 1 ? 1.4 : n.includes(' ' + q) ? 2 : -1; if (s >= 0) o.push([s, c.n, c.t]); } return o.slice(0, 30); }
+export async function searchCompanies(q, by = score) { await ready(); if (q.length < 1) return []; const o = []; for (const c of C.list) { const t = c.t.toLowerCase(), s = t === q ? 0 : Math.min(by(q, c.n.replace(/ \((The|Eli|Class A)\)|,? Inc\.$/g, ''), also('k', c.t)), by === score && t.startsWith(q) && q.length > 1 ? 1.4 : 9); if (s < (by === near ? 9 : 3)) o.push([s, c.n, c.t]); } return o.sort((a, b) => a[0] - b[0]).slice(0, 30); }
+export const companyName = t => C.by?.[t]?.n || t;
 const enter = async () => { if (S.mode !== 'stocks') { closePanel(); S.mode = 'stocks'; } await ready(); mark(); $('#legend').innerHTML = ''; return S.mode === 'stocks'; };
 const clear = () => { for (const k of [...G.lines.keys()]) if (k.startsWith('co')) G.removeLines(k); for (const k of [...G.points.keys()]) if (k.startsWith('co')) G.removePoints(k); S.stock = S.tips = S.pins = C.hot = C.dots = null; };
 
 // ---------------------------------------------------------------- the list
 const rows = () => { const q = C.q.toLowerCase(); return C.list.filter(c => (!C.sec || c.sec === C.sec) && (!C.city || c.ll[0] + ',' + c.ll[1] === C.city) && (!q || c.n.toLowerCase().includes(q) || c.t.toLowerCase().startsWith(q) || c.sub.toLowerCase().includes(q))).sort((a, b) => C.sort === 'n' ? a.n.localeCompare(b.n) : (b[C.sort] ?? -1e9) - (a[C.sort] ?? -1e9)); };
 export async function openStocks() {
-  if (!await enter()) return; S.co = null; clear(); applyFill(); history.replaceState(null, '', '#stocks'); const secs = [...new Set(C.list.map(c => c.sec))].sort();
+  if (!await enter()) return; S.co = null; clear(); applyFill(); sync(); const secs = [...new Set(C.list.map(c => c.sec))].sort();
   panel(head('S&P 500', '') + `<div class="cof"><input id="cq" type="search" placeholder="Name, ticker or industry" aria-label="Filter companies" autocomplete="off" value="${esc(C.q)}"><select id="cs" aria-label="Sector"><option value="">All sectors</option>${secs.map(s => `<option ${s === C.sec ? 'selected' : ''}>${esc(s)}</option>`).join('')}</select><select id="co" aria-label="Sort by"><option value="rev">Most revenue</option><option value="ni">Most profit</option><option value="n">A to Z</option></select></div><div class="pb" id="cl"></div>`);
   $('#co').value = C.sort; $('#cq').oninput = e => { C.q = e.target.value; list(); }; $('#cs').onchange = e => { C.sec = e.target.value; list(); }; $('#co').onchange = e => { C.sort = e.target.value; list(); };
   $('#panel').onclick = e => { if ('nocity' in (e.target.closest('button')?.dataset || {})) { C.city = null; list(); } }; S.pins = dots; list(); G.flyTo(-60, 34, Math.max(1.5, G.homeAlt() * .8), 1500);
@@ -34,7 +37,7 @@ function dots(c, g, P, text, dot) { // headquarters, one circle per city
 export async function openCompany(t, tab = 'over') {
   if (!await enter()) return; const c = C.by[t]; if (!c) return openStocks(); S.co = t; let d; try { d = await load(`data/co/${t}.json`); } catch { d = null; } if (S.co !== t || S.mode !== 'stocks') return;
   if (!d) { panel(head(c.n, 'Its data did not load') + '<div class="pb"><p>Check your connection, then open it again.</p></div>'); return; }
-  C.d = d; C.c = c; C.off = {}; d.k ||= {}; history.replaceState(null, '', '#stock-' + t.toLowerCase()); C.st = null; draw(tab);
+  C.d = d; C.c = c; C.off = {}; d.k ||= {}; sync(); C.st = null; draw(tab);
 }
 const TABS = () => [['over', 'Overview'], ['where', 'Where'], ['sales', 'Sales'], ['who', 'Partners'], ['money', 'Money']];
 function draw(tab) {
@@ -60,7 +63,7 @@ function over(b, d) {
   const [y, L] = last(d), ex = { Nasdaq: 'NASDAQ', NYSE: 'NYSE', CBOE: 'CBOE' }[d.ex], sym = (ex ? ex + ':' : '') + d.t; layers(); S.pins = hq(); if (d.ll) G.flyTo(d.ll[0], d.ll[1], 1.05, 1600);
   const fact = [['Headquarters', d.hq], ['Founded', d.founded], ['Sector', d.sector], ['Listed on', d.ex], ['Joined the S&P 500', d.added && new Date(d.added).toLocaleDateString('en-US', { year: 'numeric', month: 'long', timeZone: 'UTC' })]].filter(x => x[1]);
   b.innerHTML = `<div id="tvp" class="tv"></div><div class="big3">${L[0] != null ? `<div><b>${usd(L[0])}</b><span>revenue in ${y}</span></div>` : ''}${L[1] != null ? `<div><b>${usd(L[1])}</b><span>${L[1] < 0 ? 'loss' : 'profit'}${L[0] > 0 && L[1] > 0 ? `, ${Math.max(1, Math.round(L[1] / L[0] * 100))}% of revenue` : ''}</span></div>` : ''}${d.emp ? `<div><b>${d.emp.toLocaleString()}</b><span>employees</span></div>` : ''}</div>${d.about ? `<p>${esc(d.about)}</p>` : ''}<dl>${fact.map(([k, v]) => `<dt>${k}</dt><dd>${esc(String(v))}</dd>`).join('')}</dl><h3>News</h3><div id="tvn" class="tv"></div><div class="srcs">${d.about && d.wiki ? `<a href="${esc(d.wiki)}" target="_blank" rel="noopener">Description from Wikipedia</a>` : ''}${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">Annual report, filed ${esc(d.filed)}</a>` : ''}<span>Prices and news: TradingView</span></div>`;
-  tv($('#tvp'), 'mini-symbol-overview', { symbol: sym, dateRange: '12M', chartOnly: false, noTimeScale: false }, 210); tv($('#tvn'), 'timeline', { feedMode: 'symbol', symbol: sym, displayMode: 'compact' }, 420);
+  tv($('#tvp'), 'mini-symbol-overview', { symbol: sym, dateRange: '12M', chartOnly: false, noTimeScale: false }, 210); news($('#tvn'), { symbol: sym }, ex ? `https://www.tradingview.com/symbols/${ex}-${d.t}/news/` : 'https://www.tradingview.com/markets/stocks-usa/news/');
 }
 const more = (h, a, n = 8) => a.length ? `<h3>${h}</h3>${a.slice(0, n).join('')}${a.length > n ? `<details><summary>${a.length - n} more</summary>${a.slice(n).join('')}</details>` : ''}` : '';
 const at = (lo, la, n, sm, col) => `<button class="site" data-at="${lo}|${la}|${esc(n)}"><i style="background:${col}"></i><span>${esc(n)}</span><small>${esc(sm)}</small></button>`;
