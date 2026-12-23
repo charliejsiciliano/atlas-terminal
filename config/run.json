@@ -1,1 +1,1 @@
-{"n":4,"steps":"companies","args":"--tickers NVDA,AAPL,WMT,XOM,JPM,CAT,KO,PFE,NUE,MCD,AMZN,DE,GOOGL,BRK.B,BA,LLY,PG,TSLA,MU,CVX --skip wd --force"}
+{"n":5,"steps":"companies","args":"--stores"}

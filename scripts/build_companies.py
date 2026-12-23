@@ -10,7 +10,7 @@ Runs on GitHub Actions. Sources, all free and keyless:
   OpenStreetMap     store locations for chains (--stores)
 Anything that fails is skipped and logged, and the previous file is kept.
 """
-import argparse, collections, concurrent.futures as cf, csv, datetime, gzip, html, io, json, math, os, pathlib, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
+import argparse, bisect, collections, concurrent.futures as cf, csv, datetime, gzip, html, io, json, math, os, pathlib, re, sys, threading, time, urllib.error, urllib.parse, urllib.request
 import xml.etree.ElementTree as ET
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -98,7 +98,9 @@ def places(t):
     def add(name, r, iso, st=''): out.setdefault((name, st or iso), [r[3], st or NAME.get(iso, iso), iso, round(r[0], 3), round(r[1], 3)])
     for m in RX_US.finditer(t):
         st = STN.get(m[2].lower()) or m[2]; w = m[1].split()
+        if (m[1].lower() in STN and m[1] not in ('New York', 'Washington')) or re.search(r'\bNew\s*$', t[:m.start()][-6:]): continue  # "Maryland, New York, Arizona" is a list of states
         for i in range(len(w)):  # "Our campus in Fort Worth" style lead-ins: try shorter tails
+            if i and w[i - 1] in ('New', 'North', 'South', 'West', 'East', 'San', 'Los', 'Las', 'Fort', 'El', 'St.'): continue
             if r := place_us(' '.join(w[i:]), st): add(norm(r[3]), r, 'USA', ST.get(st, st)); break
     for m in RX_W.finditer(t):
         iso = CN.get(m[2].lower()); w = m[1].split()
@@ -173,39 +175,108 @@ def geo(xml, lab_xml, fye):
             out[kind] = {'end': y, 'total': tot, 'rows': [[a, b, c, p] for a, b, c, p in items if c > 0][:24]}
     return out
 
-EMP = re.compile(r'(?:approximately|about|over|nearly|more than|around|had|employed|of)\s+(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)? million)\s+(?:(?:full|part|active|regular|total|global|worldwide|permanent|salaried|and|or|-|time|equivalent|full-time|part-time|U\.S\.)\W*){0,6}(?:employees|associates|people|team members|colleagues|teammates|persons|partners|crew members|workers|individuals)', re.I)
-def employees(t):
-    v = []
-    for m in EMP.finditer(t[:400000]):
-        x = m[1]; v.append(int(float(x.split()[0]) * 1e6) if 'million' in x else int(x.replace(',', '')))
-    v = [x for x in v if x >= 400]; return max(v[:6]) if v else None
-
-SUP = r'suppl(?:y|ies|ier|iers|ied)\b|manufactur(?:e|es|ed|er|ers|ing)\b|foundr(?:y|ies)|sourc(?:e|ed|ing)\b|purchas(?:e|ed|es) (?:from|of)|vendor|contract manufactur|procure|assembl|fabricat|provides? us|rely on|depend(?:ent|s)? (?:up)?on|key component'
-CUS = r'customer|net sales to|sales to|revenues? from|accounted for|% of (?:our|total|net|consolidated)|distribut|resell|retailer'
-CMP = r'compet|rival|peer group|index|biosimilar|litigation|lawsuit|plaintiff|defendant|patent|settle|formerly|prior to joining|served as|director of|board of directors|vice president|spin-?off|acqui|merger|auditor|pension|trustee|credit agreement|underwrit|notes due|exhibit|trademark'
-def named(t, me, aliases):
-    hits = collections.defaultdict(lambda: collections.Counter()); pct = {}; ev = {}
+# ---- pull raw sentences out of the filing once, sort them later (so the rules can be tuned offline)
+NOUN = r'(?:employees|associates|people|team members|colleagues|teammates|persons|crew members|workers|individuals|headcount)'
+def emp_lines(t):
+    out = []
+    for m in re.finditer(r'[^.\n|]*(?:\.\d[^.\n|]*)*\b(?:employees|associates|team members|colleagues|teammates|workforce|headcount|persons employed|employed)\b[^.\n]*(?:\.\d[^.\n]*)*', t):
+        x = m[0].strip()
+        if re.search(r'\d{1,3},\d{3}|\d(?:\.\d+)? million|\|\s*\d{3}\b', x) and len(x) < 900: out.append(x[:420])
+        if len(out) >= 24: break
+    return out
+def cand_lines(t, me, aliases):
+    lines, off, p = t.split('\n'), [], 0
+    for ln in lines: off.append(p); p += len(ln) + 1
+    out, seen = [], set()
     for m in ALIAS_RX.finditer(t):
         k = aliases[m[0]]
         if k == me: continue
-        a = max(t.rfind('. ', 0, m.start()), t.rfind('\n', 0, m.start()), m.start() - 420); b = min(x for x in (t.find('. ', m.end()), t.find('\n', m.end()), m.end() + 420) if x > 0); s = t[a + 1:b + 1]
-        if len(s) < 35: continue
-        bad = re.search(CMP, s, re.I); c = re.search(CUS, s, re.I); u = re.search(SUP, s, re.I)
-        p = re.search(re.escape(m[0]) + r'[^.%]{0,120}?(\d{1,2}(?:\.\d)?)\s?%', s) if re.search(r'% of|percent of', s) else None
-        if c and p and not re.search(r'compet|own|stake|interest in|shares|index', s, re.I) and re.search(r'sales|revenue', s, re.I): hits[k]['cus'] += 3; pct.setdefault(k, float(p[1])); ev.setdefault(k, s.strip())
-        elif bad: hits[k]['bad'] += 1
-        elif u and not re.search(r'customers? (?:include|such as)', s, re.I): hits[k]['sup'] += 1; ev.setdefault(k, s.strip())
-        elif c: hits[k]['cus'] += 1; ev.setdefault(k, s.strip())
+        a = max(t.rfind('. ', 0, m.start()), t.rfind('\n', 0, m.start()), m.start() - 520); b = min(x for x in (t.find('. ', m.end()), t.find('\n', m.end()), m.end() + 420, len(t)) if x > 0); q = t[a + 1:b + 1].strip()
+        if len(q) < 35 or (k, q) in seen or q.count('|') > 3: continue
+        seen.add((k, q)); i = bisect.bisect_right(off, m.start()) - 1; lead = head = ''
+        for j in range(i - 1, max(-1, i - 60), -1):
+            z = lines[j].strip(' |')
+            if not z: continue
+            if not lead and z.endswith(':'): lead = z[-220:]
+            if not head and len(z) < 90 and not re.search(r'[.:;,|]$|^\W|^\d+$|Table of Contents|\|', z): head = z
+            if head and (lead or i - j > 25): break
+        out.append([k, m[0], q[:900], lead, head])
+        if len(out) >= 260: break
+    return out
+
+# ---- sort them
+def employees(lines, rev):
+    best = []
+    for x in lines:
+        if re.search(r'(?i)union|bargain|represented by|hired|strike|retire|pension|shares|stock|patients|customers served|laid off|reduction|severance|terminat|train(?:ed|ing) |volunteer|contractors? and|awarded|participants', x): w = -3
+        else: w = 0
+        w += 3 * bool(re.search(r'(?i)\b(?:we|company|corporation|inc\.?|subsidiaries|firm|group|registrant)\b.{0,60}\b(?:had|employ(?:ed|s)?|have|has)\b', x)) + 2 * bool(re.search(r'(?i)worldwide|globally|around the world|in total|total (?:number|of|workforce|employees|headcount)|\d+ countries|global (?:workforce|team|employee)', x)) + 2 * bool(re.search(r'(?i)as of|at (?:year|december|january|june|september)|end of', x)) - 2 * bool(re.search(r'(?i)of (?:whom|which|these)|\bin (?:the )?(?:united states|u\.s\.)\b', x))
+        for m in re.finditer(r'(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)? million|(?<=\| )\d{3}\b)', x):
+            tail, pre = x[m.end():m.end() + 110], x[max(0, m.start() - 70):m.start()]
+            if re.match(r'\s*(?:shares|square|hours|customers|patients|stores|locations|miles|tons)', tail) or pre.rstrip().endswith('$'): continue
+            near = bool(re.match(r'(?i)[^.|]{0,75}?\b' + NOUN, tail)) or bool(re.search(r'(?i)(?:employees|workforce|headcount|associates|employed)[^.]{0,60}$', pre))
+            if not near: continue
+            n = int(float(m[1].split()[0]) * 1e6) if 'million' in m[1] else int(m[1].replace(',', ''))
+            if not 100 <= n <= 2600000 or (rev and n * 9000 > rev * 1e6): continue
+            best.append((w, n))
+            if 'respectively' in x: break  # this year comes first
+    if not best: return None
+    top = max(w for w, _ in best); return max(n for w, n in best if w >= max(top - 1, 0)) if top >= 0 else None
+
+BAD = re.compile(r'(?i)compet(?!en)|rival|peer group|\bindex\b|litigation|lawsuit|plaintiff|defendant|\bsued\b|complaint|settle|infring|formerly|prior to joining|served as|\bdirector\b|board of|vice president|chief \w+ officer|spin-?off|acqui[rs]|merger|auditor|pension|trustee|credit agreement|underwrit|notes due|trademark|impairment|equity[- ]method|preferred stock|common stock|investments? in|stake in|market share|court|antitrust|biosimilar|divest|sale of (?:our|the|its) |joint filing|benchmark|cyber|outage|breach of|appeal|jury|paragraph iv|generic version|ownership interest|swap|counterpart|rating')
+BADH = re.compile(r'(?i)compet|legal|litigation|investments?$|director|executive officers|pension|exhibit|peer|signature|performance graph|\bdebt\b|acquisition|divestiture|patent|contingenc|cyber|governance|biograph')
+CUE = [('cus', r'customers?\b|\bclients?\b|(?:sales|sold|sell|sells|selling|shipments?|supplies|supply|deliver\w*) to\b|revenues? (?:is |was |are |were )?(?:derived )?from|(?:through|to|by) (?:[\w\-]+ ){0,5}(?:retailers?|distributors?|wholesalers?|resellers?|dealers|merchants)\b|(?:retailers?|distributors?|wholesalers?|resellers?|mass merchants|OEMs?),? (?:including|such as|like)|\btenants?\b|lease[sd]? to\b|orders? from\b|contracts? to (?:supply|provide|build)'),
+       ('sup', r'\bsuppliers?\b|\bvendors?\b|rel(?:y|ies|ied|iance) (?:up)?on|depend\w* (?:up)?on|(?:purchase|buy|bought|obtain|source|procure|receive|license)[sd]?\b[^.;]{0,70}\bfrom\b|(?:supplied|manufactured|produced|made|assembled|provided|hosted|operated|serviced|fabricated) by\b|foundr(?:y|ies)|contract manufacturers?|subcontractors?|supply agreements? with|outsourc\w+|third[- ]party (?:manufacturers?|providers?|logistics)|cloud (?:service )?providers?|web services|collaborat\w+ (?:agreements? )?with|partner(?:s|ed|ship|ships)?\b[^.;]{0,25}with|co-?develop\w*|joint venture with|alliances? with|vehicle manufacturers')]
+AFTER = [('cus', r'(?i)^[^.;]{0,130}(?:accounted for|represented|comprised|contributed)[^.;]{0,90}(?:sales|revenue)|^[^.;]{0,40}(?:is|was|are|were) (?:our|the company.s|its) (?:largest|only|primary|principal|major) customers?'), ('sup', r'(?i)^[^.;]{0,60}(?:supplies|provides|manufactures|makes|produces) (?:us|our|the company)|^[^.;]{0,40}(?:is|was|are|were) (?:our|the company.s|its) (?:sole|largest|primary|principal|main|exclusive) (?:supplier|provider|manufacturer|vendor|distributor)')]
+def named(cands):
+    hits, pct, ev = collections.defaultdict(collections.Counter), {}, {}
+    for k, nm, q, lead, head in cands:
+        bullet = bool(re.match(r'\W*[•●▪◦–—\-·]|^[a-z]', q)); i = q.find(nm)
+        if BAD.search(q) or BADH.search(head) or (bullet and re.search(r'(?i)compet|risk|director', lead)): hits[k]['bad'] += 1; continue
+        pre, post, kind, at = q[:i], q[i + len(nm):], None, -1
+        for kd, rx in CUE:
+            for m in re.finditer('(?i)' + rx, pre):
+                if m.end() > at and i - m.end() < 240: at, kind = m.end(), kd
+        if bullet and not kind and lead:
+            for kd, rx in CUE:
+                if re.search('(?i)' + rx, lead): kind = kd; break
+        for kd, rx in AFTER:
+            if re.search(rx, post): kind = kd
+        if not kind: continue
+        p = re.match(r'(?i)[^.%;]{0,70}?(\d{1,2}(?:\.\d+)?)\s?%', post) if kind == 'cus' and re.search(r'(?i)(?:sales|revenue)', q) and re.search(r'(?i)accounted|represent|approximately|% of', q) and not re.search(r'(?i)receivable|segment', q) else None
+        if p and 3 <= float(p[1]) < 95: pct[k] = max(pct.get(k, 0), float(p[1]))
+        hits[k][kind] += 1; ev.setdefault((k, kind), q)
     out = []
     for k, h in hits.items():
-        s, c, b = h['sup'], h['cus'], h['bad']
-        if max(s, c) == 0 or b > 2 * (s + c): continue
-        out.append([k, 'cus' if c >= s else 'sup', s + c, pct.get(k), ev[k][:300]])
-    return sorted(out, key=lambda r: -(r[2] + (r[3] or 0)))[:24]
+        s, c = h['sup'], h['cus']
+        if s + c and h['bad'] <= 4 * (s + c): kd = 'cus' if c >= s else 'sup'; out.append([k, kd, s + c, pct.get(k) if kd == 'cus' else None, ev[(k, kd)][:300]])
+    return sorted(out, key=lambda r: (-(r[3] or 0), -r[2]))[:26]
+
+SUB = collections.defaultdict(list); [SUB[c.get('sub', '')].append(c['id']) for c in C]; [SUB[c.get('region', '')].append(c['id']) for c in C]
+MEAST = [i for i in SUB['Western Asia'] if i not in ('CYP', 'GEO', 'ARM', 'AZE')] + ['EGY']; LATAM = SUB['South America'] + SUB['Central America'] + SUB['Caribbean'] + ['MEX']; APAC = [i for i in SUB['Asia'] if i not in SUB['Western Asia']] + SUB['Oceania']
+AREA = [(r'emea\b', SUB['Europe'] + MEAST + SUB['Africa']), (r'western europe', SUB['Western Europe'] + SUB['Northern Europe'] + SUB['Southern Europe'] + ['DEU', 'AUT', 'CHE']), (r'(?<!western )(?<!central )(?<!eastern )europe', SUB['Europe']), (r'(?:central|eastern)(?: and eastern)? europe|commonwealth of independent', SUB['Central Europe'] + SUB['Eastern Europe'] + SUB['Southeast Europe'] + SUB['Central Asia'] + ['RUS']), (r'middle east|\bemea', MEAST), (r'africa(?!n )', SUB['Africa']), (r'asia[\s\-/]*(?:and )?pacific|apac|\bapj\b|pacific rim', APAC), (r'\basia\b(?![\s\-/]*(?:and )?pacific)', [i for i in SUB['Asia'] if i not in SUB['Western Asia']]), (r'latin america|\blatam', LATAM), (r'south america', SUB['South America']), (r'north america', ['USA', 'CAN']), (r'(?<!north )(?<!south )(?<!latin )(?<!central )americas\b', ['USA', 'CAN'] + LATAM), (r'oceania|australasia|australia', SUB['Oceania']), (r'caribbean', SUB['Caribbean'])]
+def tidy(g):
+    """Keep one set of rows that add up to the total, turn regions into countries, and use $ millions."""
+    rows, tot = [r for r in g['rows'] if r[2] > 0], g['total']; U = 20000; best = {0: (0, ())}
+    for i, r in enumerate(rows):
+        v = round(r[2] / tot * U)
+        for q, (n, ix) in list(best.items()):
+            z = q + v; w = n + 1 + .4 * bool(r[1]) - .6 * bool(re.search(r'(?i)outside|international|non-|foreign', r[0]))
+            if z <= U * 1.006 and (z not in best or best[z][0] < w): best[z] = (w, ix + (i,))
+    ok = [(w, ix) for z, (w, ix) in best.items() if abs(z - U) <= U * .006 and len(ix) > 1]
+    if not ok: return None
+    keep = [rows[i] for i in max(ok)[1]]; single = {i for r in keep if len(r[1]) == 1 for i in r[1]}; out = []
+    for n, iso, v, p in keep:
+        n = re.sub(r'\b(And|Of|The|Other)\b(?<!^And)(?<!^Of)(?<!^The)(?<!^Other)', lambda m: m[0].lower(), n); n = n[:1].upper() + n[1:]
+        if not iso:
+            k, x = re.split(r'(?i)\s*\(?(?:excluding|except|ex-|other than)', n + ' ', maxsplit=1)[0].lower(), re.split(r'(?i)excluding|except|ex-|other than', n + ' ', maxsplit=1); drop = {CN[c] for c in CN if len(x) > 1 and len(c) > 3 and c in x[1].lower()}
+            iso = sorted({i for rx, L in AREA if re.search(rx, k) for i in L if i in NAME and i != 'ATA'} - single - drop) if not re.search(r'(?i)^(?:non-|outside)', n) else []
+        out.append([n, iso, round(v / 1e6, 1), round(p / 1e6, 1) if p else None])
+    return {'end': g['end'], 'total': round(tot / 1e6, 1), 'rows': sorted(out, key=lambda r: -r[2])}
 
 def sec_company(e, d, aliases):
     f = [(k, v) for k, v in d['filings'].items()]; acc, meta = f[-1]; cik = meta[5]; base = f'https://www.sec.gov/Archives/edgar/data/{cik}/{acc.replace("-", "")}/'
-    cp = CACHE / f'{e["t"]}.json'; old = json.loads(cp.read_text()) if cp.exists() else {}
+    cp = CACHE / f'{e["t"]}.json.gz'; old = json.loads(gzip.decompress(cp.read_bytes())) if cp.exists() else {}
     if old.get('acc') == acc and old.get('v') == V and not ARGS.force: return old['r']
     names = [x['name'] for x in js(get(base + 'index.json', True))['directory']['item']]
     r = {'filed': meta[1], 'end': meta[0], 'url': base + meta[2]}
@@ -213,8 +284,7 @@ def sec_company(e, d, aliases):
     pr = section(t, r'(?i)\n\W*item\s*2\W+\s*(?:description of )?propert(?:y|ies)', r'(?i)\n\W*item\s*3\W')
     if len(pr) < 400: pr = section(t, r'(?i)\n\W*(?:our )?propert(?:y|ies)\W*\n', r'(?i)\n\W*(?:item\s*3|legal proceedings)')
     pl = {(x[0], x[1]): x for x in places(pr[:60000]) + cell_places(pr[:60000])}; r['places'] = list(pl.values())[:140]
-    r['emp'] = employees(section(t, r'(?i)\n\W*item\s*1\W+\s*business', r'(?i)\n\W*item\s*1a\W') or t)
-    r['named'] = named(t, e['t'], aliases)
+    r['empc'] = emp_lines(t); r['cand'] = cand_lines(t, e['t'], aliases); r['prop'] = pr[:9000]
     inst = [n for n in names if n.endswith('_htm.xml')] or [n for n in names if re.match(r'[\w\-]+-\d{8}\.xml$', n)]
     if inst:
         lab = [n for n in names if n.endswith('_lab.xml')]
@@ -234,7 +304,7 @@ def sec_company(e, d, aliases):
                 if hit: break
             if hit: c[hit] += 1
         r['subs'] = dict(c.most_common())
-    dump(cp, {'acc': acc, 'v': V, 'r': r}); return r
+    cp.parent.mkdir(parents=True, exist_ok=True); cp.write_bytes(gzip.compress(json.dumps({'acc': acc, 'v': V, 'r': r}, ensure_ascii=False).encode(), mtime=0)); return r
 
 # ------------------------------------------------------------- EPA factories
 SUFFIX = r'\b(incorporated|inc|corporation|corp|company|companies|co|ltd|limited|llc|lp|plc|holdings?|group|the|sa|nv|international|intl|enterprises|usa|us|of america|class a|class b)\b'
@@ -314,10 +384,10 @@ def stores(names):
     dump(X / 'stores.json', st)
 
 # ------------------------------------------------------------- all together
-V, ALIAS_RX, ARGS = 4, None, None
+V, ALIAS_RX, ARGS = 5, None, None
 def main():
     global ALIAS_RX, ARGS
-    a = argparse.ArgumentParser(); a.add_argument('--tickers'); a.add_argument('--force', action='store_true'); a.add_argument('--stores', action='store_true'); a.add_argument('--skip', default=''); ARGS = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument('--tickers'); a.add_argument('--force', action='store_true'); a.add_argument('--stores', action='store_true'); a.add_argument('--skip', default='', help='any of sec,tri,wd'); ARGS = a.parse_args()
     gazetteer(); [ISO2.update({k: v}) for k, v in json.loads((ROOT / 'scripts/iso2.json').read_text()).items()]
     sp = js(get(FTM + 'sp500.json')); comp, wiki = {}, {x['t']: x.get('wiki') for x in sp}
     with cf.ThreadPoolExecutor(8) as ex:
@@ -345,6 +415,12 @@ def main():
             for n, (t, r) in enumerate(ex.map(one, todo)):
                 res[t] = r
                 if n % 50 == 49: log(' ', n + 1, 'filings read')
+    for x in sp:  # sort the saved sentences with the current rules, also for companies not read this time
+        t, cp = x['t'], CACHE / f"{x['t']}.json.gz"
+        if not res.get(t) and cp.exists(): res[t] = json.loads(gzip.decompress(cp.read_bytes()))['r']
+        if r := res.get(t):
+            ys = comp[t]['years']; r = res[t] = dict(r); rev = (ys[sorted(ys)[-1]] or {}).get('rev') if ys else None
+            r['emp'] = employees(r.get('empc', []), rev); r['named'] = named(r.get('cand', [])); g = {k: q for k, v in (r.get('geo') or {}).items() if k == 'rev' and v.get('total') and (q := tidy(v))}; r['geo'] = g or None
     fac, fy = tri(comp) if 'tri' not in ARGS.skip else ({}, None)
     wd = {}
     if 'wd' not in ARGS.skip:
