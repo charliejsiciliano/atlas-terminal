@@ -1,10 +1,11 @@
 // Interface sounds: short clips from snd/ in normal audio players, which every browser plays reliably after a click.
-// Buttons and the background hum each have their own volume, both 0 to start. A pack has its own five button sounds; news, web and fly are shared.
+// Buttons and the background hum each have their own volume, starting at 15 and 40 with Sonar and Signal. Browsers keep a page silent until the first click. A pack has its own five button sounds; news, web and fly are shared.
 export const PACKS = [['space', 'Space'], ['glass', 'Glass'], ['keys', 'Keyboard'], ['sonar', 'Sonar']], HUMS = [['void', 'Void'], ['wind', 'Wind'], ['orbit', 'Orbit'], ['signal', 'Signal']];
 const BTN = ['tick', 'off', 'on', 'close', 'open'], NAMES = [...BTN, 'news', 'web', 'fly']; // later ones win when two happen at once
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
-const pct = v => Math.max(0, Math.min(100, Math.round(v) || 0)), one = (list, k) => list.some(p => p[0] === get(k)) ? get(k) : list[0][0];
-let vol = pct(get('atlas-vol')), pack = one(PACKS, 'atlas-pack'), hv = pct(get('atlas-humvol')), kind = one(HUMS, 'atlas-hum'), used = false, next = null, lastFly = 0, vt = 0, ht = 0;
+const pct = v => Math.max(0, Math.min(100, Math.round(v) || 0)), one = (list, k, d) => list.some(p => p[0] === get(k)) ? get(k) : d;
+const DV = 15, DH = 40; // the defaults
+let vol = pct(get('atlas-vol') ?? DV), pack = one(PACKS, 'atlas-pack', 'sonar'), hv = pct(get('atlas-humvol') ?? DH), kind = one(HUMS, 'atlas-hum', 'signal'), used = false, next = null, lastFly = 0, vt = 0, ht = 0;
 const mk = () => { const x = new Audio(); x.preload = 'auto'; return x; }, hush = x => x.play().catch(() => { });
 
 // Loudness is written into the sound itself. iPhones ignore a page's volume setting (and hide that they do), so the players always run at full volume.
@@ -51,7 +52,8 @@ export function setVolume(v, done) {
   vol = pct(v); keep('atlas-vol', vol); clearTimeout(vt); if (!vol) return;
   const go = () => { heard = performance.now(); ready().then(() => play('on')); }; if (done) go(); else vt = setTimeout(go, Math.max(60, 320 - (performance.now() - heard)));
 }
-export function setPack(p) { pack = p; keep('atlas-pack', p); if (!vol) return setVolume(50, true); ready().then(() => play('open')); }
+export function setPack(p) { pack = p; keep('atlas-pack', p); if (!vol) return setVolume(DV, true); ready().then(() => play('open')); }
 export function setHumVolume(v) { hv = pct(v); keep('atlas-humvol', hv); clearTimeout(ht); if (!hv) humming(); else ht = setTimeout(humming, 90); }
-export function setHum(k) { kind = k; keep('atlas-hum', k); if (!hv) return setHumVolume(40); humming(); }
+export function setHum(k) { kind = k; keep('atlas-hum', k); if (!hv) return setHumVolume(DH); humming(); }
 document.addEventListener('visibilitychange', humming);
+setTimeout(() => { ready(); if (hv) clip(`hum/${kind}`, hv).then(URL.revokeObjectURL, () => { }); }, 2500); // fetched early so the first click already makes a sound
