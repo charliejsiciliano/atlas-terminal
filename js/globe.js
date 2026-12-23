@@ -16,20 +16,24 @@ in vec2 p; out vec2 v; void main(){ v=p; gl_Position=vec4(p,0.,1.); }`;
 const GLOBE_FS = `#version 300 es
 precision highp float; precision highp sampler2D;
 in vec2 v; out vec4 o;
-uniform vec3 R,U,D,sun; uniform vec2 off; uniform float dist,asp,f,theme,surfMix,fillOn,alt,px,glowK,borders,dayNight,lights;
+uniform vec3 R,U,D,sun; uniform vec2 off; uniform float dist,asp,f,theme,surfMix,fillOn,alt,px,glowK,borders,dayNight,lights,css;
 uniform sampler2D day,night,ids,glow,surf,lut;
 uniform float hover,sel;
-const float PI=3.14159265;
+const float PI=3.14159265, RD=PI/180.;
 float h1(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 vec3 stars(vec3 d){
   vec3 c=vec3(0.);
   for(int k=0;k<2;k++){ float s=k==0?90.:170.; vec3 q=d*s, i=floor(q), g=fract(q)-.5; float h=h1(i+float(k)*7.);
     if(h>.985){ float r=length(g-(vec3(h1(i+1.),h1(i+2.),h1(i+3.))-.5)*.5); float w=(1.-smoothstep(.0,.16,r)); c+=w*(h-.985)/.015*mix(vec3(.62,.72,.95),vec3(1.,.93,.82),h1(i+5.))*(k==0?.85:.45);} }
   return c; }
-vec4 fillAt(ivec2 t){ ivec2 s=textureSize(ids,0); t.x=(t.x+s.x)%s.x; t.y=clamp(t.y,0,s.y-1); int id=int(texelFetch(ids,t,0).r*255.+.5); vec4 c=texelFetch(lut,ivec2(id,0),0);
+// a country in several groups wears all their colors as stripes: row 0 of the color table is its color, rows 1 to 7 the extra ones
+float ST=0.,SW=1.;
+vec4 ink(int id){ vec4 c=texelFetch(lut,ivec2(id,0),0); int n=1; for(;n<8;n++) if(texelFetch(lut,ivec2(id,n),0).a<=0.) break; if(n==1) return c;
+  float f=ST-floor(ST/float(n))*float(n); int i=min(int(f),n-1); return mix(texelFetch(lut,ivec2(id,i),0),texelFetch(lut,ivec2(id,(i+1)%n),0),smoothstep(1.-SW,1.,f-float(i))); }
+vec4 fillAt(ivec2 t){ ivec2 s=textureSize(ids,0); t.x=(t.x+s.x)%s.x; t.y=clamp(t.y,0,s.y-1); int id=int(texelFetch(ids,t,0).r*255.+.5); vec4 c=ink(id);
   if(id>0){ if(abs(float(id)-hover)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.22:1.),max(c.a,.17)); else if(abs(float(id)-sel)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.14:1.),max(c.a,.10)); }
   return vec4(c.rgb*c.a,c.a); }
-vec4 tint(int id){ vec4 c=texelFetch(lut,ivec2(id,0),0); if(id>0){ if(abs(float(id)-hover)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.22:1.),max(c.a,.17)); else if(abs(float(id)-sel)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.14:1.),max(c.a,.10)); } return vec4(c.rgb*c.a,c.a); }
+vec4 tint(int id){ vec4 c=ink(id); if(id>0){ if(abs(float(id)-hover)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.22:1.),max(c.a,.17)); else if(abs(float(id)-sel)<.5) c=vec4(mix(c.rgb,vec3(1.),c.a>.0?.14:1.),max(c.a,.10)); } return vec4(c.rgb*c.a,c.a); }
 // up close, each pixel takes the country with the most weight around it, which turns square map pixels into smooth coastlines
 vec4 crisp(ivec2 t, vec2 f, float k){ ivec2 z=textureSize(ids,0); vec2 g=1.-f; vec4 X=vec4(g.x*g.x*g.x,4.-6.*f.x*f.x+3.*f.x*f.x*f.x,4.-6.*g.x*g.x+3.*g.x*g.x*g.x,f.x*f.x*f.x)/6., Y=vec4(g.y*g.y*g.y,4.-6.*f.y*f.y+3.*f.y*f.y*f.y,4.-6.*g.y*g.y+3.*g.y*g.y*g.y,f.y*f.y*f.y)/6.;
   int I[5]=int[5](-1,-1,-1,-1,-1); float w[5]=float[5](0.,0.,0.,0.,0.);
@@ -56,6 +60,7 @@ void main(){
   float s=dot(N,sun);
   ivec2 sz=textureSize(ids,0); vec2 tp=uv*vec2(sz)-.5; ivec2 t=ivec2(floor(tp)); vec2 fr=fract(tp);
   fr=clamp((fr-.5)*max(1.,min(4.,1./(px*float(sz.y)/PI)))+.5,0.,1.);
+  float wd=exp2(floor(log2(px/RD*css*11.)+.5)); ST=(lon*.7+lat)/RD/wd; SW=min(1.,(abs(dx.x*252.-dx.y*180.)+abs(dy.x*252.-dy.y*180.))/wd*1.2);
   float mag=PI/float(sz.y)/max(px,1e-9); vec4 fl=mag>1.3?crisp(t,fract(tp),min(1.,1.7/mag)):mix(mix(fillAt(t),fillAt(t+ivec2(1,0)),fr.x),mix(fillAt(t+ivec2(0,1)),fillAt(t+ivec2(1,1)),fr.x),fr.y);
   float land=texelFetch(ids,ivec2((t.x+sz.x)%sz.x,clamp(t.y,0,sz.y-1)),0).r>0.?1.:0.;
   float g=textureGrad(glow,uv,dx,dy).r; float mu=max(dot(N,-rd),0.);
@@ -92,13 +97,13 @@ float vis(vec3 P){ vec3 C=D*dist, d=P-C; float L=length(d); d/=L; float b=-dot(C
 
 const LINE_VS = `#version 300 es
 precision highp float;
-in vec2 q; in vec3 a; in vec3 b; in vec2 tt; in vec2 iv; out float t; out float e; out float k; out float al;
-uniform float width,year;${PROJ}
+in vec2 q; in vec3 a; in vec3 b; in vec2 tt; in vec2 iv; out float t; out float e; out float k; out float al; out float ax; flat out float len;
+uniform float width,year,cap;${PROJ}
 void main(){ vec4 A=proj(a), B=proj(b); vec2 sa=A.xy/A.w*view, sb=B.xy/B.w*view; vec2 d=sb-sa; float L=length(d); d=L>1e-4?d/L:vec2(1.,0.); vec2 n=vec2(-d.y,d.x);
-  vec4 P=q.x<.5?A:B; vec2 s=(q.x<.5?sa:sb)+n*q.y*(width+1.); t=mix(tt.x,tt.y,q.x); e=q.y*(width+1.); k=vis(q.x<.5?a:b); al=1.; if(year>0.){ if(year<iv.x||year>=iv.y+1.){ gl_Position=vec4(2.,2.,2.,1.); al=0.; return; } al=1.+1.6*exp(-(year-iv.x)*.45); } gl_Position=vec4(s/view*P.w,0.,P.w); }`;
+  vec4 P=q.x<.5?A:B; float x=(q.x*2.-1.)*cap*(width+1.); vec2 s=(q.x<.5?sa:sb)+n*q.y*(width+1.)+d*x; ax=q.x*L+x; len=L; t=mix(tt.x,tt.y,q.x); e=q.y*(width+1.); k=vis(q.x<.5?a:b); al=1.; if(year>0.){ if(year<iv.x||year>=iv.y+1.){ gl_Position=vec4(2.,2.,2.,1.); al=0.; return; } al=1.+1.6*exp(-(year-iv.x)*.45); } gl_Position=vec4(s/view*P.w,0.,P.w); }`;
 const LINE_FS = `#version 300 es
-precision highp float; in float t,e,k,al; out vec4 o; uniform vec4 color; uniform float width,flow,time;
-void main(){ if(k<.5) discard; float a=clamp(width*.5+.5-abs(e*.5),0.,1.); vec3 c=color.rgb; if(flow>0.){ float p=fract(t*flow-time); float h=smoothstep(.55,1.,p); a*=.28+.95*h; c=mix(c,vec3(1.),h*.45);} c=mix(c,vec3(1.),clamp((al-1.)*.55,0.,.8)); a=min(a*al,1.); o=vec4(c*a*color.a,a*color.a); }`;
+precision highp float; in float t,e,k,al,ax; flat in float len; out vec4 o; uniform vec4 color; uniform float width,flow,time,cap;
+void main(){ if(k<.5) discard; float r=cap>0.?length(vec2(max(max(-ax,ax-len),0.),e)):abs(e); float a=clamp(width*.5+.5-r*.5,0.,1.); vec3 c=color.rgb; if(flow>0.){ float p=fract(t*flow-time); float h=smoothstep(.55,1.,p); a*=.28+.95*h; c=mix(c,vec3(1.),h*.45);} c=mix(c,vec3(1.),clamp((al-1.)*.55,0.,.8)); a=min(a*al,1.); o=vec4(c*a*color.a,a*color.a); }`;
 
 const PT_VS = `#version 300 es
 precision highp float; in vec3 a; in vec4 c; in float s; out vec4 vc; uniform float scale;${PROJ}
@@ -122,7 +127,7 @@ export class Globe {
     this.vq = gl.createVertexArray(); gl.bindVertexArray(this.vq); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); const l = gl.getAttribLocation(this.pg.p, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     const blank = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); return t; };
     this.tex = { day: blank(), night: blank(), ids: blank(), glow: blank(), surf: blank(), lut: gl.createTexture() };
-    this.lut = new Uint8Array(256 * 4); this.setLut();
+    this.lut = new Uint8Array(256 * 4 * 8); this.setLut();
     this.resize(); this.bind(); this.setSun();
     new ResizeObserver(() => this.resize()).observe(glCanvas);
     const loop = t => { this.frame(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
@@ -155,7 +160,7 @@ export class Globe {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
     im.close?.(); const old = this.tex[slot]; this.tex[slot] = t; if (old) gl.deleteTexture(old); this.dirty = true; return true;
   }
-  setLut() { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.tex.lut); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); this.dirty = true; }
+  setLut() { const gl = this.gl; gl.bindTexture(gl.TEXTURE_2D, this.tex.lut); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 8, 0, gl.RGBA, gl.UNSIGNED_BYTE, this.lut); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST); this.dirty = true; }
   setSun(d = new Date()) { // position of the sun right now
     const n = (d - Date.UTC(2000, 0, 1, 12)) / 864e5, g = (357.529 + .98560028 * n) * RAD, L = 280.459 + .98564736 * n, lam = (L + 1.915 * Math.sin(g) + .02 * Math.sin(2 * g)) * RAD, ep = 23.437 * RAD;
     const dec = Math.asin(Math.sin(ep) * Math.sin(lam)) / RAD, ra = Math.atan2(Math.cos(ep) * Math.sin(lam), Math.cos(lam)) / RAD, gmst = (18.697374558 + 24.06570982441908 * n) % 24;
@@ -225,13 +230,13 @@ export class Globe {
   draw() {
     const gl = this.gl, { u } = this.pg; gl.viewport(0, 0, this.cv.width, this.cv.height); gl.disable(gl.BLEND); gl.useProgram(this.pg.p); this.cam(u);
     gl.uniform3fv(u.sun, this.sun); gl.uniform1f(u.theme, this.theme); gl.uniform1f(u.lights, this.lights); gl.uniform1f(u.surfMix, this.surfMix); gl.uniform1f(u.fillOn, this.fillOn); gl.uniform1f(u.borders, this.borders); gl.uniform1f(u.dayNight, this.dayNight);
-    gl.uniform1f(u.alt, this.alt); gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
+    gl.uniform1f(u.alt, this.alt); gl.uniform1f(u.css, this.dpr * this.quality); gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
     gl.uniform1f(u.hover, this.hover); gl.uniform1f(u.sel, this.sel);
     ['day', 'night', 'ids', 'glow', 'surf', 'lut'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[k]); gl.uniform1i(u[k], i); });
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(this.vq); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.pl.p); this.cam(this.pl.u); const s = this.dpr * this.quality;
-    for (const l of [...this.lines.values()].sort((a, b) => a.z - b.z)) { if (!l.show || !l.n) continue; const c = typeof l.color === 'function' ? l.color(this) : l.color; if (c[3] <= 0) continue; gl.uniform4fv(this.pl.u.color, c); gl.uniform1f(this.pl.u.width, (typeof l.width === 'function' ? l.width(this) : l.width) * s); gl.uniform1f(this.pl.u.flow, l.flow); gl.uniform1f(this.pl.u.year, l.year ? l.year() : 0); gl.uniform1f(this.pl.u.time, (this.time * .45) % 1); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
+    for (const l of [...this.lines.values()].sort((a, b) => a.z - b.z)) { if (!l.show || !l.n) continue; const c = typeof l.color === 'function' ? l.color(this) : l.color; if (c[3] <= 0) continue; gl.uniform4fv(this.pl.u.color, c); gl.uniform1f(this.pl.u.width, (typeof l.width === 'function' ? l.width(this) : l.width) * s); gl.uniform1f(this.pl.u.flow, l.flow); gl.uniform1f(this.pl.u.cap, !l.flow && c[3] > .7 ? 1 : 0); gl.uniform1f(this.pl.u.year, l.year ? l.year() : 0); gl.uniform1f(this.pl.u.time, (this.time * .45) % 1); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.points.size) { gl.useProgram(this.pp.p); this.cam(this.pp.u); gl.uniform1f(this.pp.u.scale, s * Math.max(.75, Math.min(2.1, Math.pow(this.ppd / 8, .32)))); for (const p of this.points.values()) { gl.bindVertexArray(p.vao); gl.drawArrays(gl.POINTS, 0, p.n); } }
     gl.bindVertexArray(null);
   }

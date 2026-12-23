@@ -5,7 +5,7 @@ import { openCompare } from './compare.js';
 import { openAbout } from './about.js';
 import { openEvents } from './events.js';
 import { web, syncWeb, webBox, toggleWeb, webKey, webHover, startTime, endTime, playPause } from './web.js';
-import { say, whoosh, soundOn, setSound, ambOn, ambient } from './sound.js';
+import { say, whoosh, volume, setVolume, PACKS, packOn, setPack, ambOn, ambient } from './sound.js';
 import { openStocks, openCompany, searchCompanies } from './stocks.js';
 
 export const RAMP = {
@@ -71,21 +71,34 @@ function applyView() {
 // value of a map for a country, at the chosen year
 const mv = (a, iso) => a.year && a.s ? at(a.s[iso], a.year) : val(a.id, iso);
 export function bins(a) {
-  const m = DB.indBy[a.id]; if (CAT[a.id]) return null; const v = DB.countries.map(c => mv(a, c.id)).filter(x => x != null).sort((p, q) => p - q); if (!v.length) return { cut: [], ramp: RAMP.economy, v };
+  const m = DB.indBy[a.id]; if (CAT[a.id]) return null; const v = DB.countries.map(c => val(a.id, c.id)).filter(x => x != null).sort((p, q) => p - q); // the latest year sets the scale for every year, so colors can be compared as time moves
+  if (!v.length) return { cut: [], ramp: RAMP.economy, v };
   if (m.scale === 'd') { const ab = v.map(Math.abs).sort((p, q) => p - q), q = f => ab[Math.floor(f * (ab.length - 1))], s = nice(q(.88)), t = nice(q(.55)), u = nice(q(.18)) || s / 10; return { cut: [-s, -t, -u, u, t, s], ramp: RAMP.div, v }; }
   const nz = v.filter(x => x > 0), src = nz.length >= 12 && v[0] >= 0 ? nz : v; const cut = [1, 2, 3, 4, 5, 6].map(k => nice(src[Math.floor(k / 7 * (src.length - 1))])); return { cut: [...new Set(cut)], ramp: a.id === 'rain' ? RAMP.rain : RAMP[m.cat], v };
 }
 function nice(x) { if (!x) return 0; const p = 10 ** (Math.floor(Math.log10(Math.abs(x))) - 1); return Math.round(x / p) * p; }
 export function colorOf(a, v, b) { if (CAT[a.id]) return CAT[a.id][catKey(a.id, v)][1]; let i = b.cut.findIndex(c => v < c); if (i < 0) i = b.cut.length; const n = b.ramp.length; return b.ramp[b.cut.length >= n - 1 ? i : Math.round(i / b.cut.length * (n - 1))]; }
+// colors for alliances that are on: each keeps its own unless it looks too much like one already showing
+const SPARE = ['#338ced', '#f2c230', '#ff7ab8', '#35c2ae', '#e76624', '#9887ef', '#8dd35f', '#ffffff'];
+function groupColors() { const out = {}, used = new Set(), data = dataActs().length; for (const a of S.act) if (kind(a.id) === 'group') { const want = data ? null : meta(a.id).color, far = x => [...used].every(u => Math.hypot(...rgb(u).map((v, i) => v - rgb(x)[i])) > (data ? 60 : 125)), c = want && far(want) ? want : (data ? [...EDGE, ...SPARE] : SPARE).find(far) || SPARE.find(x => !used.has(x)) || SPARE[0]; used.add(c); out[a.id] = c; } return out; }
+const groupColor = id => groupColors()[id];
+// outlines over a data map: a country in several groups gets one line inside the other, a color for each
+let edgeKey = '';
+function drawEdges(of) {
+  const key = JSON.stringify(of); if (key === edgeKey) return; edgeKey = key; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
+  const L = new Map(); for (const i in of) if (DB.shapes[i]) of[i].forEach((c, n) => { const k = `${of[i].length - 1 - n}|${c}`; if (!L.has(k)) L.set(k, []); L.get(k).push(...outline(DB.shapes[i])); });
+  for (const [k, segs] of L) { const [n, c] = k.split('|'); G.addLines('g:' + k, segs, { r: 1.0007, color: rgba(c), width: g => (1.2 + 1.85 * n) * Math.min(1, .62 + .3 / g.alt), z: 4 - n * .01 }); }
+}
 export function applyFill() {
-  G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0; for (const id of [...G.lines.keys()]) if (id.startsWith('g:')) G.removeLines(id);
+  G.lut.fill(0); const set = (iso, c, al) => { const k = DB.by[iso]?.k; if (k) G.lut.set([...rgb(c), al], k * 4); }; let on = 0, edges = {};
   if (S.mode === 'stocks') { for (const [iso, c] of S.stock || []) set(iso, c, 200); on = S.stock ? 1 : 0; }
   else if (S.mode === 'events') on = 0;
   else {
-    const gs = S.act.filter(a => kind(a.id) === 'group'), f = dataActs()[0];
-    if (f) { f.b = bins(f); on = 1; for (const c of DB.countries) { if (c.id === 'ATA') continue; const v = mv(f, c.id); set(c.id, v == null ? '#1d232b' : colorOf(f, v, f.b), v == null ? 215 : S.surf ? 150 : 243); } gs.forEach((g, n) => { const m = meta(g.id); G.addLines('g:' + g.id, m.m.flatMap(i => DB.shapes[i] ? outline(DB.shapes[i]) : []), { r: 1.0007, color: rgba(EDGE[n % 5]), width: 1.7, z: 4 }); }); }
-    else if (gs.length) { on = .3; const acc = {}; for (const g of gs) for (const i of meta(g.id).m) (acc[i] ||= []).push(rgb(meta(g.id).color)); for (const i in acc) { const c = [0, 1, 2].map(k => Math.round(acc[i].reduce((s, x) => s + x[k], 0) / acc[i].length)); G.lut.set([...c, 185], DB.by[i].k * 4); } }
+    const gs = S.act.filter(a => kind(a.id) === 'group'), f = dataActs()[0], of = {}; for (const g of gs) for (const i of meta(g.id).m) (of[i] ||= []).push(groupColor(g.id));
+    if (f) { f.b = bins(f); on = 1; edges = of; for (const c of DB.countries) { if (c.id === 'ATA') continue; const v = mv(f, c.id); set(c.id, v == null ? '#1d232b' : colorOf(f, v, f.b), v == null ? 215 : S.surf ? 150 : 243); } }
+    else if (gs.length) { on = .3; for (const i in of) of[i].slice(0, 8).forEach((c, n) => G.lut.set([...rgb(c), 185], (n * 256 + DB.by[i].k) * 4)); }
   }
+  drawEdges(edges);
   G.fillOn = on; G.setLut(); syncWeb();
 }
 
@@ -98,27 +111,37 @@ function drawDock() {
 function drawTray() {
   drawDock(); const t = $('#tray'), top = t.scrollTop; t.hidden = !cat; if (!cat) return; const on = id => S.act.some(a => a.id === id) || S.view[id];
   const chip = m => `<div class="chip ${on(m.id) ? 'on' : ''}"><button data-t="${m.id}" aria-pressed="${!!on(m.id)}">${esc(m.name)}</button><button class="i" data-i="${m.id}" aria-label="What is ${esc(m.name)}?">i</button></div>`;
-  const sec = (h, a) => a.length ? `<h3>${h}</h3><div class="chips">${a.map(chip).join('')}</div>` : '';
-  t.innerHTML = cat === 'view' ? sec('What the globe shows', OV.filter(o => o.cat === cat)) : sec(cat === 'nature' ? 'Land and water' : 'Places and routes', OV.filter(o => o.cat === cat)) + (cat === 'politics' ? sec('Alliances and groups', DB.groups) : '') + sec('Color countries by', DB.ind.filter(i => i.cat === cat)); t.scrollTop = top;
+  const sec = (h, a) => a.length ? `${h ? `<h3>${h}</h3>` : ''}<div class="chips">${a.map(chip).join('')}</div>` : '';
+  t.innerHTML = cat === 'view' ? sec('', OV.filter(o => o.cat === cat)) : sec(cat === 'nature' ? 'Land and water' : 'Places and routes', OV.filter(o => o.cat === cat)) + (cat === 'politics' ? sec('Alliances and groups', DB.groups) : '') + sec('Color countries by', DB.ind.filter(i => i.cat === cat)); t.scrollTop = top;
+}
+export const ICON = on => `<svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="${on ? 'M7 5h4v14H7zM13 5h4v14h-4z' : 'M8 5l11 7-11 7z'}"/></svg>`;
+function showYear(a) { // move the slider and recolor without rebuilding the card
+  const m = meta(a.id), el = document.querySelector(`#legend [data-y="${a.id}"]`), y = a.year || m.y1; if (el) { el.value = y; el.style.setProperty('--f', (y - el.min) / (el.max - el.min) * 100 + '%'); el.nextElementSibling.textContent = a.year || 'Latest'; const s = el.closest('.leg').querySelector('.sel'); if (s && S.sel) s.textContent = `${nm(S.sel)}: ${fmt(mv(a, S.sel), m.unit)}`; } applyFill(); G.dirty = true;
+}
+function stopYears() { if (!S.play) return; clearTimeout(S.play.t); const id = S.play.id; S.play = null; const b = document.querySelector(`#legend [data-yp="${id}"]`); if (b) b.innerHTML = ICON(false); }
+async function playYears(id) {
+  if (S.play?.id === id) return stopYears(); stopYears(); const a = S.act.find(x => x.id === id), m = meta(id); if (!a) return; const P = S.play = { id, t: 0 }; const b = document.querySelector(`#legend [data-yp="${id}"]`); if (b) b.innerHTML = ICON(true);
+  try { a.s = await series(id); } catch { return stopYears(); } if (S.play !== P) return; const lo = Math.max(m.y0, m.y1 - 45), ms = Math.max(170, Math.min(520, 9000 / (m.y1 - lo))); if (!a.year) a.year = lo; showYear(a);
+  const step = () => { if (S.play !== P) return; if (S.mode || !S.act.includes(a)) return stopYears(); const y = a.year + 1; a.year = y >= m.y1 ? null : y; showYear(a); if (!(y % 10)) say('tick'); if (!a.year) return stopYears(); P.t = setTimeout(step, ms); }; P.t = setTimeout(step, ms * 1.6);
 }
 function drawLegend() {
   const el = $('#legend'), ds = dataActs(); if (S.mode) { el.innerHTML = ''; return; }
-  el.innerHTML = S.act.map(a => {
-    const m = meta(a.id), k = kind(a.id), hd = `<div class="hd"><span>${esc(m.name)}</span><button class="x" data-rm="${a.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`; let b = '';
+  const gc = groupColors(); el.innerHTML = [...ds, ...S.act.filter(a => kind(a.id) !== 'data')].map(a => {
+    const m = meta(a.id), k = kind(a.id), hd = `<div class="hd">${k === 'group' ? `<i style="background:${gc[a.id]}"></i>` : ''}<span>${esc(m.name)}</span><button class="x" data-rm="${a.id}" aria-label="Remove ${esc(m.name)}">×</button></div>`; let b = '';
     if (k === 'data') {
       const first = ds[0] === a, j = ds.indexOf(a);
       if (first && CAT[a.id]) { const used = new Set(DB.countries.map(c => mv(a, c.id)).filter(v => v != null).map(v => catKey(a.id, v))); b = `<div class="keys one">${CAT[a.id].map((c, i) => used.has(i) ? `<span><i style="background:${c[1]}"></i>${c[0]}</span>` : '').join('')}</div>`; }
       else if (first) { const q = a.b = bins(a), n = q.cut.length + 1; b = `<div class="ramp">${Array.from({ length: n }, (_, i) => `<i style="background:${q.ramp[n >= 7 ? i : Math.round(i / (n - 1) * 6)]}" title="${i ? fmt(q.cut[i - 1], m.unit, 1) : 'Lowest'} to ${i < n - 1 ? fmt(q.cut[i], m.unit, 1) : 'highest'}"></i>`).join('')}</div><div class="ends"><span>${fmt(q.v[0], m.unit, 1)}</span><span>${m.scale === 'd' ? '0' : fmt(q.cut[Math.floor(q.cut.length / 2)], m.unit, 1)}</span><span>${fmt(q.v.at(-1), m.unit, 1)}</span></div>`; }
-      else b = CAT[a.id] ? `<p>Shown when you color by it.</p>` : `<div class="keys one"><span><i style="border-radius:50%;background:${PAL[j]}"></i>Bigger circle, higher value</span></div>`;
+      else b = CAT[a.id] ? `` : `<div class="keys one"><span><i style="border-radius:50%;background:${PAL[j]}"></i>Bigger is higher</span></div>`;
       if (S.sel) { const v = mv(a, S.sel); b += `<p class="sel">${esc(nm(S.sel))}: ${fmt(v, m.unit)}</p>`; }
-      if (!first) b += `<button class="sw" data-fr="${a.id}">Color countries by this instead</button>`;
-      if (m.y1 - m.y0 > 4) { const lo = Math.max(m.y0, m.y1 - 45); b += `<div class="yr"><input type="range" data-y="${a.id}" min="${lo}" max="${m.y1}" value="${a.year || m.y1}" aria-label="Year for ${esc(m.name)}"><span>${a.year || 'Latest'}</span></div>`; }
-    } else if (k === 'group') { const sh = (id) => { let t = 0, s = 0; for (const c of DB.countries) { const v = val(id, c.id) || 0; t += v; if (m.m.includes(c.id)) s += v; } return Math.round(s / t * 100); }; const col = ds.length ? EDGE[S.act.filter(x => kind(x.id) === 'group').indexOf(a) % 5] : m.color; b = `<p><b style="color:${col}">●</b> ${m.m.length} members, ${sh('gdp')}% of world GDP and ${sh('pop')}% of people.</p><p class="d">${esc(m.desc)}</p>`; }
+      if (!first) b += `<button class="sw" data-fr="${a.id}">Color by this</button>`;
+      if (m.y1 - m.y0 > 4) { const lo = Math.max(m.y0, m.y1 - 45); b += `<div class="yr"><button data-yp="${a.id}" aria-label="Play ${esc(m.name)} through the years">${ICON(S.play?.id === a.id)}</button><input type="range" style="--f:${((a.year || m.y1) - lo) / (m.y1 - lo) * 100}%" data-y="${a.id}" min="${lo}" max="${m.y1}" value="${a.year || m.y1}" aria-label="Year for ${esc(m.name)}"><span>${a.year || 'Latest'}</span></div>`; }
+    } else if (k === 'group') { const sh = (id) => { let t = 0, s = 0; for (const c of DB.countries) { const v = val(id, c.id) || 0; t += v; if (m.m.includes(c.id)) s += v; } return Math.round(s / t * 100); }; b = `<p>${m.m.length} members, ${sh('gdp')}% of world GDP</p>`; }
     else if (a.id === 'plants') b = `<div class="keys">${['Coal', 'Gas', 'Oil', 'Nuclear', 'Hydro', 'Wind', 'Solar', 'Other'].map((f, i) => `<span><i style="border-radius:50%;background:${FUELC[i]}"></i>${f}</span>`).join('')}</div>`;
     else if (a.id === 'climate') b = `<div class="keys">${[['Tropical', '#388ad6'], ['Desert', '#d64830'], ['Semi-dry', '#ecaa46'], ['Mild', '#6eba54'], ['Dry summer', '#dcd642'], ['Cold winter', '#34a0b0'], ['Tundra', '#a6b0b8'], ['Ice', '#e2e8ee']].map(c => `<span><i style="background:${c[1]}"></i>${c[0]}</span>`).join('')}</div>`;
     else if (a.id === 'terrain') b = '<div class="ramp"><i style="background:#3a6842"></i><i style="background:#74864e"></i><i style="background:#aa9860"></i><i style="background:#a4784e"></i><i style="background:#8a624e"></i><i style="background:#fafafa"></i></div><div class="ends"><span>Low</span><span>High</span></div>';
     else if (a.id === 'greenery') b = '<div class="ramp"><i style="background:#968468"></i><i style="background:#807c48"></i><i style="background:#6c983e"></i><i style="background:#389636"></i><i style="background:#187a30"></i></div><div class="ends"><span>Bare</span><span>Dense</span></div>';
-    else b = `<p>${esc(m.desc)}</p>`;
+    else b = a.id === 'conflicts' ? '<p>Bigger is deadlier</p>' : a.id === 'chokepoints' ? '<p>Million barrels a day</p>' : '';
     return `<div class="leg">${hd}${b}</div>`;
   }).join('');
 }
@@ -175,21 +198,21 @@ export function closePanel(keep) { if (document.body.classList.contains('open'))
 const mark = () => document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === S.mode));
 const head = (t, s) => `<div class="ph"><h2>${esc(t)}</h2><button class="close" data-close aria-label="Close">×</button><p>${s}</p></div>`;
 export { head, mark };
-function outlineSel(f) { G.addLines('sel', outline(f), { r: 1.0008, color: S.term ? [1, .8, .45, 1] : [1, 1, 1, 1], width: 1.6, z: 5 }); }
+function outlineSel(f) { G.addLines('sel', outline(f), { r: 1.0008, color: S.term ? [1, .8, .45, 1] : [1, 1, 1, 1], width: 1.15, z: 5 }); }
 export function openCountry(iso, tab = 'rank', fly = true) {
   const c = DB.by[iso]; if (!c) return; if (S.mode) closePanel(); S.sel = iso; S.st = null; S.tab = tab; G.sel = c.k; if (DB.shapes[iso]) outlineSel(DB.shapes[iso]); G.removeLines('trx'); G.removeLines('trm');
   if (fly) { const e = Math.max(c.ext, 1.2), v = innerWidth <= 760 ? .4 : .62; G.flyTo(c.lab[0], Math.max(-70, Math.min(74, c.lab[1])), Math.max(.13, Math.min(2.3, 3.732 * Math.PI / 180 * e / (2 * v)))); }
   drawCountry(); drawLegend();
 }
 function drawCountry() {
-  const c = DB.by[S.sel], t = S.tab; const tabs = [['rank', 'World rank'], ['trade', 'Trade'], ['near', 'Neighbors'], ['info', 'Profile']];
-  panel(head(c.n, esc([c.sub || c.region, c.cap && 'Capital: ' + c.cap].filter(Boolean).join('. '))) + `<div class="acts"><button class="btn go" data-cmp="${c.id}">Compare with others</button></div><div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
+  const c = DB.by[S.sel], t = S.tab; const tabs = [['rank', 'Data'], ['trade', 'Trade'], ['near', 'Neighbors'], ['info', 'Profile']];
+  panel(head(c.n, esc([c.sub || c.region, c.cap && 'Capital: ' + c.cap].filter(Boolean).join('. '))) + `<div class="acts"><button class="btn go" data-cmp="${c.id}">Compare</button></div><div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
   const b = $('#panel .pb'); ({ rank: tabRank, trade: tabTrade, near: tabNear, info: tabInfo })[t](b, c);
 }
 const HEAD = ['gdp', 'gdppc', 'growth', 'inflation', 'policyrate', 'debt', 'unemployment', 'pop', 'lifeexp', 'milspend'];
 const rowH = (id, iso) => { const m = DB.indBy[id], l = DB.latest[id]?.[iso]; if (!l) return ''; const R = DB.ranks[id], r = R?.r[iso]; return `<div><button class="row" data-ex="${id}"><span class="nm">${esc(m.name)}</span><span class="v">${esc(fmt(l[0], m.unit, 1))}</span><span class="rk">${r ? `<b>#${r}</b> of ${R.n}` : ''}</span>${r ? `<span class="bar"><i style="width:${Math.max(1.5, 100 - (r - 1) / Math.max(1, R.n - 1) * 100)}%"></i></span>` : ''}</button></div>`; };
 function tabRank(b, c) {
-  const h = HEAD.map(i => rowH(i, c.id)).join(''); b.innerHTML = (h ? `<p class="mut">#1 is always the highest number, not the best. Tap any row for its history.</p>${h}` : '<p>No country-level statistics are published for this place.</p>') + CATS.slice(0, 5).map(([k, n]) => { const r = DB.ind.filter(i => i.cat === k && !HEAD.includes(i.id) && i.unit !== 'cat').map(i => rowH(i.id, c.id)).join(''); return r ? `<details><summary>${n === 'People' ? 'More on people' : 'More on ' + n.toLowerCase()}</summary>${r}</details>` : ''; }).join('');
+  const h = HEAD.map(i => rowH(i, c.id)).join(''); b.innerHTML = (h ? `${h}` : '<p>No data published.</p>') + CATS.slice(0, 5).map(([k, n]) => { const r = DB.ind.filter(i => i.cat === k && !HEAD.includes(i.id) && i.unit !== 'cat').map(i => rowH(i.id, c.id)).join(''); return r ? `<details><summary>${n}</summary>${r}</details>` : ''; }).join('');
 }
 async function expand(btn) {
   const w = btn.parentNode, o = w.querySelector('.more'); if (o) return o.remove(); document.querySelectorAll('#panel .more').forEach(x => x.remove()); const id = btn.dataset.ex, m = DB.indBy[id], l = DB.latest[id][S.sel];
@@ -198,12 +221,12 @@ async function expand(btn) {
 }
 function tabTrade(b, c) {
   const L = (k, col) => (c[k] || []).map(([i, p]) => `<button class="pt" data-c="${i}" style="--c:${col}"><span>${esc(nm(i))}</span><i style="width:${p / Math.max(...c[k].map(x => x[1])) * 100}%"></i><b>${p}%</b></button>`).join('');
-  const x = val('exports', c.id), m = val('imports', c.id); b.innerHTML = c.xp || c.mp ? `<p class="mut">Top partners${c.ty ? ` in ${c.ty}` : ''}, as a share of the total. Lines on the globe show where goods go.</p><h3>Sells to${x ? `, ${fmt(x, 'usd')} a year in total` : ''}</h3>${L('xp', PAL[0]) || '<p class="mut">No data</p>'}${c.xg ? `<p class="mut" style="margin-top:8px">Mostly ${esc(c.xg)}.</p>` : ''}<h3>Buys from${m ? `, ${fmt(m, 'usd')} a year in total` : ''}</h3>${L('mp', PAL[1]) || '<p class="mut">No data</p>'}${c.mg ? `<p class="mut" style="margin-top:8px">Mostly ${esc(c.mg)}.</p>` : ''}<div class="srcs">Partners and goods: CIA World Factbook. Totals include services: World Bank.</div>` : '<p>No trade breakdown is published for this place.</p>';
+  const x = val('exports', c.id), m = val('imports', c.id); b.innerHTML = c.xp || c.mp ? `<h3>Sells to${x ? `<em>${fmt(x, 'usd')} a year</em>` : ''}</h3>${L('xp', PAL[0]) || '<p class="mut">No data</p>'}${c.xg ? `<p class="mut" style="margin-top:8px">${esc(cap(c.xg))}</p>` : ''}<h3>Buys from${m ? `<em>${fmt(m, 'usd')} a year</em>` : ''}</h3>${L('mp', PAL[1]) || '<p class="mut">No data</p>'}${c.mg ? `<p class="mut" style="margin-top:8px">${esc(cap(c.mg))}</p>` : ''}<div class="srcs">CIA World Factbook${c.ty ? `, ${c.ty}` : ''}. Totals: World Bank</div>` : '<p>No data published.</p>';
   const A = c.capll || c.lab, to = i => DB.by[i].capll || DB.by[i].lab; if (c.xp) G.addLines('trx', c.xp.map(p => arc(A, to(p[0]), .13)), { raw: 1, color: rgba(PAL[0]), width: 2.2, flow: 1.4, z: 6 }); if (c.mp) G.addLines('trm', c.mp.map(p => arc(to(p[0]), A, .22)), { raw: 1, color: rgba(PAL[1]), width: 2.2, flow: 1.4, z: 6 });
   if (c.xp || c.mp) { const v = xyz(...A).map(x => x * 1.6), all = [...(c.xp || []), ...(c.mp || [])]; for (const p of all) xyz(...to(p[0])).forEach((x, i) => v[i] += x * 4 / all.length); const L = Math.hypot(...v); G.flyTo(Math.atan2(v[0], v[2]) * 57.2958, Math.max(-45, Math.min(50, Math.asin(v[1] / L) * 57.2958)), G.homeAlt(), 1300); }
 }
 function tabNear(b, c) {
-  const n = c.bord.filter(i => DB.by[i]); b.innerHTML = n.length ? `<p class="mut">${n.length} ${n.length === 1 ? 'country shares' : 'countries share'} a land border.</p><table><thead><tr><th>Country</th><th>People</th><th>GDP per person</th></tr></thead><tbody>${[c.id, ...n].map(i => `<tr><td>${i === c.id ? `<b>${esc(nm(i))}</b>` : `<button data-c="${i}" style="color:#a9c9ea">${esc(nm(i))}</button>`}</td><td>${val('pop', i) ? fmt(val('pop', i), 'int') : ''}</td><td>${val('gdppc', i) ? fmt(val('gdppc', i), 'usd') : ''}</td></tr>`).join('')}</tbody></table><div class="acts" style="padding:14px 0"><button class="btn" data-cmpall="${[c.id, ...n].slice(0, 8).join()}">Compare them in charts</button></div>` : '<p>No land borders. It is surrounded by water.</p>';
+  const n = c.bord.filter(i => DB.by[i]); b.innerHTML = n.length ? `<table><thead><tr><th>Country</th><th>People</th><th>GDP per person</th></tr></thead><tbody>${[c.id, ...n].map(i => `<tr><td>${i === c.id ? `<b>${esc(nm(i))}</b>` : `<button data-c="${i}" style="color:#a9c9ea">${esc(nm(i))}</button>`}</td><td>${val('pop', i) ? fmt(val('pop', i), 'int') : ''}</td><td>${val('gdppc', i) ? fmt(val('gdppc', i), 'usd') : ''}</td></tr>`).join('')}</tbody></table><div class="acts" style="padding:14px 0"><button class="btn" data-cmpall="${[c.id, ...n].slice(0, 8).join()}">Compare all</button></div>` : '<p>No land borders.</p>';
 }
 const cap = t => t && t[0].toUpperCase() + t.slice(1);
 function tabInfo(b, c) {
@@ -215,13 +238,13 @@ function openState(f) {
   const s = f.p, c = DB.by[s.iso]; S.sel = s.iso; S.st = f; G.sel = 0; outlineSel(f); const e = Math.max(1, Math.sqrt(s.a) / 111 * 1.5); G.flyTo(s.lo, s.la, Math.max(.075, Math.min(1, .0326 * e * 1.55)));
   const np = states.feats.filter(x => x.p.iso === s.iso && x.p.p).sort((a, b) => b.p.p - a.p.p), rk = np.findIndex(x => x === f) + 1, tot = val('pop', s.iso);
   const r = [['Population', s.p && s.p.toLocaleString() + (rk && np.length > 4 && np.length >= states.feats.filter(x => x.p.iso === s.iso).length * .85 ? ` (#${rk} in ${c.n})` : '')], ['Share of country', s.p && tot > s.p && fmt(s.p / tot * 100, 'pct') + ' of the population'], ['GDP', s.g && '$' + big(s.g * 1e6, 2) + ' in 2025'], ['GDP per person', s.g && s.p && '$' + Math.round(s.g * 1e6 / s.p).toLocaleString()], ['Area', s.a.toLocaleString() + ' km²'], ['Density', s.p && Math.round(s.p / s.a).toLocaleString() + ' people per km²'], ['Capital', s.k], ['Biggest cities', s.c && s.c.map(x => x[0]).join(', ')], ['Power plants', s.pw && `${s.pw[0].toLocaleString()} plants, ${s.pw[1].toLocaleString()} MW`], ['Major airports', s.ap]].filter(x => x[1]);
-  panel(head(s.n, `${esc(s.t || 'Region')} in ${esc(c.n)}`) + `<div class="acts"><button class="btn go" data-c="${s.iso}">Back to ${esc(c.n)}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Census and Wikidata estimates, Natural Earth, WRI power plants (to 2021)${s.g ? ', US Bureau of Economic Analysis via Wikipedia' : ''}</div></div>`); drawLegend();
+  panel(head(s.n, `${esc(s.t || 'Region')} in ${esc(c.n)}`) + `<div class="acts"><button class="btn go" data-c="${s.iso}">${esc(c.n)}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Census and Wikidata estimates, Natural Earth, WRI power plants (to 2021)${s.g ? ', US Bureau of Economic Analysis via Wikipedia' : ''}</div></div>`); drawLegend();
 }
 function openCity(t) {
   const c = DB.by[t[3]], st = states?.feats[t[7]]?.p; S.sel = t[3]; S.st = null; G.sel = 0; G.removeLines('sel'); G.flyTo(t[1], t[2], Math.min(G.alt, .28));
   const P = xyz(t[1], t[2]), sun = P[0] * G.sun[0] + P[1] * G.sun[1] + P[2] * G.sun[2], solar = new Date(Date.now() + t[1] * 240000); const d = (a, b) => Math.acos(Math.min(1, a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) * 6371;
   load('data/x/airports.json').then(A => { let b = null, bd = 1e9; for (const a of A) { const k = d(P, xyz(a[1], a[2])); if (k < bd) { bd = k; b = a; } } const r = [['Metro population', t[4] ? 'About ' + fmt(t[4], 'int') : null], ['Status', ['', 'State or regional capital', 'National capital'][t[5]]], ['State or region', st?.n], ['Right now', sun > .1 ? 'Daytime' : sun > -.1 ? 'Around sunrise or sunset' : 'Night'], ['Sun time', solar.toISOString().slice(11, 16) + ' by the sun, not the clock'], ['Nearest big airport', b && `${b[0]}${b[3] ? ` (${b[3]})` : ''}, ${Math.round(bd)} km`], ['Coordinates', `${Math.abs(t[2]).toFixed(2)}°${t[2] < 0 ? 'S' : 'N'}, ${Math.abs(t[1]).toFixed(2)}°${t[1] < 0 ? 'W' : 'E'}`]].filter(x => x[1]);
-    panel(head(t[0], `City in ${esc(c?.n || '')}`) + `<div class="acts"><button class="btn go" data-c="${t[3]}">Open ${esc(c?.n || '')}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Natural Earth (rounded metro estimates), OurAirports</div></div>`); }); drawLegend();
+    panel(head(t[0], `City in ${esc(c?.n || '')}`) + `<div class="acts"><button class="btn go" data-c="${t[3]}">${esc(c?.n || '')}</button></div><div class="pb"><dl>${r.map(([k, v]) => `<dt>${k}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="srcs">Natural Earth (rounded metro estimates), OurAirports</div></div>`); }); drawLegend();
 }
 
 // ------------------------------------------------ search
@@ -233,29 +256,32 @@ async function find(q) {
   for (const m of [...DB.ind, ...OV.filter(o => !o.view), ...DB.groups]) { const s = sc(m.name); if (s < 9) A.push([s + .3, m.name, 'Map', () => { if (S.mode) closePanel(); toggle(m.id, true); }, 0]); }
   for (const c of await searchCompanies(q)) A.push([c[0] + .2, c[1], c[2], () => openCompany(c[2]), 0]);
   let n = 0; for (const t of cities) { const s = sc(t[0]); if (s < 3) { A.push([s + .5, t[0], nm(t[3]), () => openCity(t), n]); if (++n > 40) break; } }
-  hl = A.sort((a, b) => a[0] - b[0] || a[4] - b[4]).slice(0, 8); hs = 0; el.hidden = false; el.innerHTML = hl.length ? hl.map((h, i) => `<button data-h="${i}" class="${i ? '' : 'on'}"><span>${esc(h[1])}</span><small>${esc(h[2])}</small></button>`).join('') : '<button disabled>Nothing by that name. Try a country, a big city or a topic like debt.</button>';
+  hl = A.sort((a, b) => a[0] - b[0] || a[4] - b[4]).slice(0, 8); hs = 0; el.hidden = false; el.innerHTML = hl.length ? hl.map((h, i) => `<button data-h="${i}" class="${i ? '' : 'on'}"><span>${esc(h[1])}</span><small>${esc(h[2])}</small></button>`).join('') : '<button disabled>No results</button>';
 }
-const goHit = i => { const h = hl[i]; if (!h) return; $('#hits').hidden = true; $('#q').value = ''; $('#q').blur(); h[3](); };
+const finding = on => { if (on === document.body.classList.contains('finding')) return; document.body.classList.toggle('finding', on); $('#sb').setAttribute('aria-expanded', on); if (on) $('#q').focus(); else { $('#q').value = ''; $('#q').blur(); $('#hits').hidden = true; } }; // phones: the search icon opens the box over the tabs
+const goHit = i => { const h = hl[i]; if (!h) return; $('#hits').hidden = true; $('#q').value = ''; $('#q').blur(); finding(false); h[3](); };
 
 // ------------------------------------------------ wiring
 export function go(k) { if (k === 'compare') return openCompare(S.sel); if (k === S.mode && !(k === 'stocks' && S.co)) return closePanel(); closePanel(); cat = null; drawTray(); if (k !== 'about') S.mode = k; ({ events: openEvents, stocks: openStocks, about: openAbout })[k](); applyFill(); drawLegend(); mark(); }
 function settings(open) {
   const el = $('#set'); el.hidden = !open; $('#gear').setAttribute('aria-expanded', open); $('#gear').classList.toggle('on', open); if (!open) return; const tg = (id, n) => `<button class="sw2 ${S.view[id] ? 'on' : ''}" data-vw="${id}" role="switch" aria-checked="${!!S.view[id]}"><span>${n}</span><i></i></button>`;
   const sw = (id, n, v) => `<button class="sw2 ${v ? 'on' : ''}" data-sw="${id}" role="switch" aria-checked="${v}"><span>${n}</span><i></i></button>`;
-  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${sw('snd', 'Sounds', soundOn())}${sw('amb', 'Space hum in the background', ambOn())}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About this site and its data</button>`;
+  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div><h3>Sound</h3><div class="vol"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.500v5h3.500L12 18.500v-13L7.500 9.500Z"/><path d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/></svg><input id="vol" type="range" min="0" max="100" step="5" value="${volume()}" style="--f:${volume()}%" aria-label="Sound volume"><span>${volume() ? volume() + '%' : 'Off'}</span></div><div class="seg four ${volume() ? '' : 'dim'}" role="group" aria-label="Button sounds">${PACKS.map(p => `<button data-pack="${p[0]}" class="${packOn() === p[0] ? 'on' : ''}" aria-pressed="${packOn() === p[0]}">${p[1]}</button>`).join('')}</div>${sw('amb', 'Space hum', ambOn() && volume() > 0)}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab" data-go="about">About</button>`;
 }
 function wire() {
   document.addEventListener('click', e => {
-    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find')) $('#hits').hidden = true; if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !d.sw && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
+    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find,#sb')) { $('#hits').hidden = true; finding(false); } if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !d.sw && !d.pack && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
     if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
-    else if (t.id === 'gear') settings($('#set').hidden); else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if (d.sw) { d.sw === 'snd' ? setSound(!soundOn()) : ambient(!ambOn()); settings(true); } else if ('web' in d) { if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('time' in d) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); settings(false); startTime(); } else if ('tplay' in d) playPause(); else if ('tend' in d) { endTime(); syncWeb(); } else if (d.wk) { webKey(d.wk); settings(true); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
-    else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } 
+    else if (t.id === 'sb') finding(true); else if (t.id === 'fx') finding(false); else if (t.id === 'gear') settings($('#set').hidden); else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if (d.sw) { ambient(!(ambOn() && volume() > 0)); settings(true); } else if (d.pack) { setPack(d.pack); settings(true); } else if ('web' in d || (d.wk && !web.on)) { if (d.wk) { web.trade = d.wk === 'trade'; web.co = !web.trade; } else if (!web.on && !web.trade && !web.co) web.trade = web.co = true; if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('time' in d) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); settings(false); startTime(); } else if ('tplay' in d) playPause(); else if ('tend' in d) { endTime(); syncWeb(); } else if (d.wk) { webKey(d.wk); if (!web.trade && !web.co) toggleWeb(); settings(true); } else if (d.co) openCompany(d.co); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
+    else if (d.yp) playYears(d.yp); else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } 
     else if (t.parentNode.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
   });
-  $('#legend').addEventListener('input', async e => { const id = e.target.dataset.y; if (!id) return; const a = S.act.find(x => x.id === id), m = meta(id); a.year = +e.target.value === m.y1 ? null : +e.target.value; e.target.nextElementSibling.textContent = a.year || 'Latest'; if (a.year) a.s = await series(id); applyFill(); G.dirty = true; });
+  $('#legend').addEventListener('input', async e => { const id = e.target.dataset.y; if (!id) return; stopYears(); const a = S.act.find(x => x.id === id), m = meta(id); a.year = +e.target.value === m.y1 ? null : +e.target.value; if (a.year) a.s = await series(id); showYear(a); });
+  $('#set').addEventListener('input', e => { if (e.target.id !== 'vol') return; const v = +e.target.value; e.target.style.setProperty('--f', v + '%'); e.target.nextElementSibling.textContent = v ? v + '%' : 'Off'; e.target.closest('.vol').nextElementSibling.classList.toggle('dim', !v); setVolume(v); });
+  $('#set').addEventListener('change', e => { if (e.target.id === 'vol') { setVolume(+e.target.value, true); const h = $('#set [data-sw=amb]'), on = ambOn() && volume() > 0; h.classList.toggle('on', on); h.setAttribute('aria-checked', on); } });
   $('#legend').addEventListener('change', e => e.target.dataset.y && drawLegend());
-  let fp = null; $('#q').addEventListener('input', e => { fp = find(e.target.value); }); $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = e.target; Promise.resolve(fp).then(() => find(b.value)).then(() => goHit(hs)); } else if (e.key === 'Escape') { $('#hits').hidden = true; e.target.blur(); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hs = (hs + (e.key === 'ArrowDown' ? 1 : -1) + hl.length) % (hl.length || 1); document.querySelectorAll('#hits button').forEach((b, i) => b.classList.toggle('on', i === hs)); } });
-  addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) $('#sheet').hidden = true; else if (cat) { cat = null; drawTray(); } else closePanel(); } });
+  let fp = null; $('#q').addEventListener('input', e => { fp = find(e.target.value); }); $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = e.target; Promise.resolve(fp).then(() => find(b.value)).then(() => goHit(hs)); } else if (e.key === 'Escape') { $('#hits').hidden = true; e.target.blur(); finding(false); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hs = (hs + (e.key === 'ArrowDown' ? 1 : -1) + hl.length) % (hl.length || 1); document.querySelectorAll('#hits button').forEach((b, i) => b.classList.toggle('on', i === hs)); } });
+  addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); finding(true); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) $('#sheet').hidden = true; else if (cat) { cat = null; drawTray(); } else closePanel(); } });
   addEventListener('resize', offset);
   setInterval(() => { G.setSun(); if (S.view.autospin && !G.spin && !S.sel && !S.mode && !cat && $('#sheet').hidden && G.alt > 1.8 && performance.now() - G.lastTouch > 45000) G.spin = true; }, 15000);
   const hash = () => { const h = location.hash.slice(1); if (['events', 'stocks', 'compare', 'about'].includes(h)) go(h); else if (h.startsWith('stock-')) openCompany(h.slice(6).toUpperCase()); else if (DB.by[h.toUpperCase()]) openCountry(h.toUpperCase()); }; addEventListener('hashchange', hash); if (location.hash) hash();

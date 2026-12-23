@@ -4,7 +4,7 @@ export const live = !/claude|anthropic|frame\.localhost/.test(location.hostname)
 export function tv(el, kind, cfg, h) { // official TradingView embeds
   if (!live) { el.innerHTML = '<p class="none">Live prices show on the published site.</p>'; return; }
   el.innerHTML = '<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div>'; el.style.minHeight = h + 'px';
-  const s = document.createElement('script'); s.src = `https://s3.tradingview.com/external-embedding/embed-widget-${kind}.js`; s.async = true; s.textContent = JSON.stringify({ width: '100%', height: h, locale: 'en', colorTheme: 'dark', isTransparent: true, ...cfg }); s.onerror = () => { el.style.minHeight = ''; el.innerHTML = '<p class="none">The live price feed did not load. An ad blocker may be stopping it.</p>'; }; el.firstChild.append(s);
+  const s = document.createElement('script'); s.src = `https://s3.tradingview.com/external-embedding/embed-widget-${kind}.js`; s.async = true; s.textContent = JSON.stringify({ width: '100%', height: h, locale: 'en', colorTheme: 'dark', isTransparent: true, ...cfg }); s.onerror = () => { el.style.minHeight = ''; el.innerHTML = '<p class="none">Live prices did not load.</p>'; }; el.firstChild.append(s);
 }
 const j = async (u, ms = 12000) => { const r = await fetch(u, { signal: AbortSignal.timeout(ms) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 
