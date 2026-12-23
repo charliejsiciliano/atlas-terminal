@@ -22,11 +22,12 @@ function draw() {
   panel(head('Events', live ? (E.at ? `Live. Updated ${new Date(E.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}` : 'Loading the latest') : 'Live feeds run on the published site') + `<div class="tabs">${tabs.map(([k, t]) => `<button data-ec="${k}" class="${E.cat === k ? 'on' : ''}">${t}</button>`).join('')}</div><div class="pb"></div>`);
   const b = $('#panel .pb'); const st = `<button class="story" data-ec="story"><b>In depth: Strait of Hormuz crisis</b><span>Oil flows, prices and a timeline</span></button>`;
   if (E.cat === 'story') return story.open(b);
-  let h = E.cat === 'economy' ? '<div id="mk"></div>' : ''; if (E.cat === 'all') h += st;
+  let h = ''; if (E.cat === 'all') h += st;
   if (E.at) h += L.length ? L.slice(0, 140).map(e => `<div class="ev ${S.evt === e ? 'on' : ''}" data-ev="${E.list.indexOf(e)}" style="--c:${KIND[e.cat][1]}"><i></i><button data-ev="${E.list.indexOf(e)}">${esc(e.title)}</button><small>${esc([e.kind, e.day ? new Date(e.t).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : ago(e.t)].filter(Boolean).join(', '))}${e.url ? `. <a href="${esc(e.url)}" target="_blank" rel="noopener">${esc(e.src)}</a>` : ''}</small></div>`).join('') : '<p class="none">Nothing in this group in the last few days.</p>';
   else h += live ? '<p class="none">Getting the latest events.</p>' : '<p class="none">This preview cannot reach outside feeds. Open the published site to see live events.</p>';
   if (E.err.length) h += `<p class="mut">Could not reach ${E.err.join(' and ')} just now. It will try again in 5 minutes.</p>`;
-  h += `${E.at ? `<div class="acts" style="padding:14px 0 0"><button class="btn" data-em>${E.days < 7 ? 'Show the last 7 days' : 'Show just the latest'}</button></div>` : ''}<div class="srcs">News from Wikipedia's Current Events portal (CC BY-SA), with its cited sources. Earthquakes: USGS. Storms, fires and volcanoes: NASA EONET.</div>`; b.innerHTML = h; b.scrollTop = top;
+  if (E.cat === 'economy') h += '<h3>Market news</h3><div id="mk"></div>';
+  h += `${E.at ? `<div class="acts" style="padding:14px 0 0"><button class="btn" data-em>${E.days < 7 ? 'Show the last 7 days' : 'Show just the latest'}</button></div>` : ''}<div class="srcs">News from Wikipedia's Current Events portal (CC BY-SA), with its cited sources. Earthquakes: USGS. Storms, fires and volcanoes: NASA EONET.${E.cat === 'economy' ? ' Market news: TradingView.' : ''}</div>`; b.innerHTML = h; b.scrollTop = top;
   if (E.cat === 'economy') tv($('#mk'), 'timeline', { feedMode: 'market', market: 'stock', displayMode: 'compact' }, 420);
 }
 async function tick(first) { if (S.mode !== 'events') return; if (live) { await fetchAll(); if (S.mode !== 'events') return; if (E.cat !== 'story' && (first || !document.querySelector('#panel:hover'))) draw(); G.dirty = true; clearTimeout(S.timer); S.timer = setTimeout(tick, 3e5); } }
