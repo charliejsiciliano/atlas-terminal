@@ -222,6 +222,7 @@ export class Globe {
   removePoints(id) { const l = this.points.get(id); if (l) { this.gl.deleteBuffer(l.buf); this.gl.deleteVertexArray(l.vao); this.points.delete(id); this.dirty = true; } }
   cam(u) { const gl = this.gl; gl.uniform3fv(u.R, this.R); gl.uniform3fv(u.U, this.U); gl.uniform3fv(u.D, this.D); gl.uniform2f(u.off, this.ox, this.oy); gl.uniform1f(u.dist, this.dist); gl.uniform1f(u.asp, this.w / this.h); gl.uniform1f(u.f, F); if (u.view) gl.uniform2f(u.view, this.cv.width / 2, this.cv.height / 2); }
   frame(now) {
+    if (this.gone) return;
     const dt = Math.min(60, now - (this.pt || now)); this.pt = now; let moving = false;
     if (this.tween) { const T = this.tween; let e = (now - T.t0) / T.ms; if (e >= 1) { e = 1; this.tween = null; } T.f(e < .5 ? 4 * e * e * e : 1 - Math.pow(-2 * e + 2, 3) / 2); moving = true; }
     else if (this.spin && !this.drag) { this.lon = wrap(this.lon + dt * .0028); moving = true; }

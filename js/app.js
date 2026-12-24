@@ -324,6 +324,8 @@ function look(term) { S.term = term; document.body.classList.toggle('terminal', 
 async function start() {
   const pr = p => document.querySelector('#boot i').style.setProperty('--p', p + '%');
   try { G = new Globe($('#gl'), $('#ov')); } catch (e) { $('#bt').textContent = e.message === 'webgl2' ? 'This browser has 3D graphics (WebGL 2) turned off. Try an up to date Chrome, Edge, Safari or Firefox.' : 'The globe could not start. Reload the page.'; console.error(e); return; }
+  $('#gl').addEventListener('webglcontextlost', () => { // phones take the graphics away from apps in the background. The address holds the view, so a reload brings it back
+    G.gone = true; const back = () => { if (document.hidden) return; let t = 0; try { t = +sessionStorage.getItem('atlas-lost') || 0; sessionStorage.setItem('atlas-lost', Date.now()); } catch { } if (Date.now() - t > 30000) location.reload(); }; document.addEventListener('visibilitychange', back); setTimeout(back, 400); });
   G.lon = -(new Date().getTimezoneOffset() / 4) + 14; G.lat = 24; G.alt = G.homeAlt(); if (S.view.autospin === 0 || matchMedia('(prefers-reduced-motion: reduce)').matches) { G.spin = false; S.view.autospin = 0; }
   try {
     const first = [boot(), G.loadTex('day', 'tex/day2k.jpg'), G.loadTex('night', 'tex/night4k.jpg', { gray: 1 }), G.loadIds('tex/ids.bin'), G.loadTex('glow', 'tex/glow.jpg', { gray: 1 })]; let n = 0; first.forEach(p => p.then(() => pr(++n / first.length * 100))); await Promise.all(first);
