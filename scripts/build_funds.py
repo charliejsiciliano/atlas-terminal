@@ -14,7 +14,7 @@ def save(p, o): p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(gzip.
 
 def facts(d):
     base = d['url'].rsplit('/', 1)[0] + '/'; p = ROOT / f'cache/facts/{d["t"]}.json.gz'
-    if p.exists() and json.loads(gzip.decompress(p.read_bytes())).get('url') == d['url']: return 'kept'
+    if p.exists() and json.loads(gzip.decompress(p.read_bytes())).get('v') == 2: return 'kept'
     names = [x['name'] for x in js(get(base + 'index.json', True))['directory']['item']]
     inst = [n for n in names if n.endswith('_htm.xml')] or [n for n in names if re.match(r'[\w\-]+-\d{8}\.xml$', n)]; lab = [n for n in names if n.endswith('_lab.xml')]
     if not inst: return 'no data file'
@@ -28,7 +28,7 @@ def facts(d):
         s, e = c.find('.//' + ns + 'startDate'), c.find('.//' + ns + 'endDate')
         if s is None or not 340 <= (day(e.text[:10]) - day(s.text[:10])).days <= 380: continue
         ctx[c.get('id')] = ({x.get('dimension').split(':')[-1]: (x.text or '').strip() for x in c.iter(di + 'explicitMember')}, e.text[:10])
-    rows, end = [], max((v[1] for v in ctx.values()), default='')
+    rows, end = [], max((v[1] for v in ctx.values() if v[1] <= d['filed']), default='')
     for el in root:
         tag = el.tag.split('}')[-1]
         if tag not in B.REV or el.get('contextRef') not in ctx: continue
@@ -37,7 +37,7 @@ def facts(d):
         except (TypeError, ValueError): continue
         if e == end and len(dims) <= 3: rows.append([tag, dims, v])
     used = {m.split(':')[-1] for r in rows for m in r[1].values()}
-    save(p, {'url': d['url'], 'end': end, 'rows': rows, 'labels': {k: labels[k] for k in used if k in labels}}); return len(rows)
+    save(p, {'v': 2, 'url': d['url'], 'end': end, 'rows': rows, 'labels': {k: labels[k] for k in used if k in labels}}); return len(rows)
 
 GEO_TAGS = {t: n for n, t in enumerate(B.REV + ['Revenue', 'RevenueFromContractsWithCustomers', 'RevenueFromSaleOfGoods', 'RevenueFromInterest', 'InterestAndDividendIncomeOperating'])}
 AST_TAGS = set(B.AST) | {'NoncurrentAssetsOtherThanFinancialInstrumentsDeferredTaxAssetsPostemploymentBenefitAssetsAndRightsArisingUnderInsuranceContracts', 'PropertyPlantAndEquipment'}
