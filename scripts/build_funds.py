@@ -102,7 +102,8 @@ def main():
         except Exception as e: log('market failed', type(e).__name__, str(e)[:300])
     if 'funds' in what:
         m = js(get('https://www.sec.gov/files/company_tickers_mf.json', True)); i = {k: n for n, k in enumerate(m['fields'])}; where = {r[i['symbol']]: r[i['seriesId']] for r in m['data']}
-        for r in js(get('https://www.sec.gov/files/company_tickers.json', True)).values(): where.setdefault(r['ticker'], str(r['cik_str']).zfill(10))
+        tk = list(js(get('https://www.sec.gov/files/company_tickers.json', True)).values()); save(ROOT / 'cache/tickers.json.gz', [[r['ticker'], r['cik_str'], r['title']] for r in tk[:3500]])  # biggest first
+        for r in tk: where.setdefault(r['ticker'], str(r['cik_str']).zfill(10))
         with cf.ThreadPoolExecutor(3) as ex:
             f = {ex.submit(fund, t, where): t for t in ETF}
             for x in cf.as_completed(f):

@@ -98,6 +98,7 @@ def pick(rows, tot):
 # ------------------------------------------------------------- sales tables from four places, best one wins
 def score(p): return sum({'c': 1, 'r': .6, 'f': .35, 'u': 0}[k] * v for k, _, v in p) if p else 0
 CO = {d['t']: d for q in sorted((ROOT / 'data/co').glob('*.json')) if '.stores' not in q.name for d in [json.loads(q.read_text())]}
+REVN = {r[0]: r[5] or 0 for r in json.loads((X / 'companies.json').read_text())}
 def tables(t, d):
     o = []; g = (d.get('geo') or {}).get('rev')
     if g: o.append((pick([(r[0] if not r[1] or len(r[1]) > 1 else NAME[r[1][0]], r[2]) for r in g['rows']], g['total']), 'table'))
@@ -112,8 +113,8 @@ def tables(t, d):
             W.setdefault((tag, rest_of(dims, '')), v)
             for ax in ('StatementGeographicalAxis', 'SubsegmentsAxis', 'StatementBusinessSegmentsAxis'):
                 if ax in dims: G[tag, ax, rest_of(dims, ax)].setdefault(lab(dims[ax]), v)
-            if not dims: T[tag] = v
-        big = max(T.values(), default=0)
+            if not dims: T[tag] = max(v, T.get(tag, 0))
+        big = max(max(T.values(), default=0), REVN.get(t, 0) * .9e6)
         for (tag, ax, rest), m in list(G.items()):  # "Brazil, Latin America segment": add the slices up when the plain total is missing
             if ax == 'StatementGeographicalAxis' and len(rest) == 1:
                 for n, v in m.items(): Z = G[tag, ax, (rest[0][0], '+')]; Z[n] = Z.get(n, 0) + v
@@ -125,6 +126,8 @@ def tables(t, d):
             if s > 1.1 * tot and len(m) > 4 and any(re.match(r'(?i)total ', n) for n in m): m = {n: v for n, v in m.items() if not re.match(r'(?i)total ', n)}; s = sum(m.values())
             if m and (not tot and s > .7 * big or two and s > 1.005 * tot): tot = s
             if not tot or not pc and tot < .7 * big: continue
+            if m and tot and not geo and .03 * tot < s < .5 * tot and not rest and 'USA' not in {i for n in m for i in label(n)[1]} and abs(sum(v for v in G[tag, ax, rest].values() if v > 0) / tot - 1) < .04:  # "Canada" and "International" units next to named US ones
+                o.append((([(*label(n), v / tot) for n, v in m.items()] + [('c', ['USA'], 1 - s / tot)], .95), 'facts')); continue
             if not m or s < .3 * tot and not (geo and len(m) == 1 and K == {'f'}): continue
             if not geo and s < .85 * tot: continue
             if (z := pick(list(m.items()), tot))[0] and not (s < .985 * tot and K >= {'c', 'f'} and len(m) == 2): o.append((z, 'facts'))
@@ -288,7 +291,7 @@ def main():
     P, AS = {}, {}
     for t, d in CO.items():
         o, a = tables(t, d); m = M.get(str(d.get('cik') or '').lstrip('0')); mp = mtab(m) if m else None
-        if mp: o.append(((mp, .98), 'market'))
+        if mp and not best(o)[0]: o.append(((mp, .98), 'market'))
         P[t], AS[t] = best(o)[0], a
     MP = {k: p for k, m in M.items() if (p := mtab(m))}
     learn([(p, {}) for p in list(MP.values()) if any('USA' in i for _, i, _ in p)] + [(p, {}) for k, p in P.items() if p])
@@ -365,6 +368,7 @@ def main():
             sub = industry(m['sic'])[1]; other[k] = (r, e, o, oe, energy(add(dict(r), e), norm(add(dict(o), oe)), sub), eweight(sub))
         return other[k]
     TAX = {'KY': 'CHN', 'BM': 'HKG', 'VG': 'CHN', 'JE': 'GBR', 'GG': 'GBR', 'LU': 'LUX', 'CW': 'USA', 'MH': 'GRC', 'PA': 'USA', 'LR': 'USA', 'AN': 'USA', 'XX': None}
+    def abroad(m): c = m['c'] or m['inc']; return TAX[c] if c in TAX else ISO2.get(c)
     def country(h):
         c, i = h[3], h[1][:2]
         if c == 'HK' and i == 'KY': c = 'CN'
@@ -379,6 +383,7 @@ def main():
             n = key(h[0]) if h[0] else ''; T_ = isin.get(h[1]) or (names.get(n) if n else None); sub_ = fname.get(n) or next((x for k, x in fname.items() if n and len(n) > 12 and (n in k or k in n)), None) if cat in ('ETF', 'EC', 'RF', 'EP', 'OTH') and re.search(r'(?i)\b(etf|index fund|ishares|vanguard)\b', h[0]) else None
             if sub_ and sub_ != t and depth < 2: v = fund(sub_, depth + 1); [add(A[j], v['v'][j], pct) for j in range(5)]; we += pct * v['w']; [top.update({k: x * pct}) for k, x in v['top'].items()]; [sect.update({k: x * pct}) for k, x in v['sect'].items()]; [W.update({k: x * pct}) for k, x in v['W'].items()]; tot += pct; continue
             c = country(h)
+            if n and not T_ and n in mk and M[mk[n]]['form'][:2] in ('20', '40'): c = abroad(M[mk[n]]) or c
             if h[0] and re.search(r'(?i)real estate ii index', h[0]): continue
             if re.search(r'(?i)\bbond\b.*etf|aggregate bon', h[0]): cat = 'DBT'
             if cat[:3] in ('DBT', 'ABS', 'LON', 'SN', 'MBS') or cat == 'DBT':
