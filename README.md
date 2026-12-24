@@ -79,14 +79,16 @@ Optional Google sign-in keeps a portfolio in step across devices. `worker/index.
 
 ## Plus
 
-Free: everything on the globe, the daily rundown, present mode with our name on it, 3 saved tours, 1 portfolio. Plus: exports, alerts, your own rundown, 50 tours, 10 portfolios, no watermark. `js/plus.js` explains it, `worker/index.js` enforces the limits on what is saved. Exports happen in the browser, so that gate is only in the page.
+Free: everything on the globe, the daily rundown, present mode with our name on it, 3 saved tours, 1 portfolio. Plus: exports, 40 saved export setups, alerts, your own rundown, 50 tours, 10 portfolios, no watermark. `js/plus.js` explains it, `worker/index.js` enforces the limits on what is saved. Exports happen in the browser, so that gate is only in the page.
 
-`PLUS` in `wrangler.jsonc` is `open`: anyone signed in has it. To start charging:
+Saved export setups (My exports) are about 1 KB of text each, 40 at most per account, in the `looks` table. The pictures themselves are never stored.
 
-1. Settle the TradingView and S&P 500 questions first. Both restrict commercial use.
-2. In Stripe, turn on Managed Payments (Stripe then handles sales tax), and make one product with a $5 monthly and a $40 yearly price. The prices shown on the site are in `js/plus.js`.
-3. In Stripe, add a webhook to `https://atlasterminalapp.com/api/stripe` for `checkout.session.completed` and every `customer.subscription` event.
-4. In Cloudflare, add two secrets, `STRIPE_KEY` and `STRIPE_HOOK`. Never put them in this repository.
-5. In `wrangler.jsonc`, set `STRIPE_MONTH` and `STRIPE_YEAR` to the price numbers, `STRIPE_MANAGED` to `yes`, and `PLUS` to `paid`. Update the privacy and terms pages.
+`PLUS` in `wrangler.jsonc` is `open`, `test` or `paid`. `open`: anyone signed in has Plus. `test`: the same, except in a tab opened at `atlasterminalapp.com/#plus-test`, which sees the paid version. Use it with Stripe's sandbox. `paid`: people pay.
+
+1. In Stripe (sandbox first), turn on Managed Payments, which handles sales tax. Make one product, `Atlas Plus`, category "Software as a service (SaaS) - personal use", with prices of $5 a month and $40 a year. The prices shown on the site are in `js/plus.js`.
+2. Add a webhook to `https://atlasterminalapp.com/api/stripe` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`.
+3. In Cloudflare, add two secrets, `STRIPE_KEY` and `STRIPE_HOOK`. Never put them in this repository.
+4. In `wrangler.jsonc`, set `STRIPE_MONTH` and `STRIPE_YEAR` to the price IDs, `STRIPE_MANAGED` to `yes`, and `PLUS` to `test`. Pay with card 4242 4242 4242 4242.
+5. To go live, repeat 1 to 4 outside the sandbox, set `PLUS` to `paid` and `PLUS_SINCE` to that date (accounts made before it keep Plus free for 30 days), and update the Plus parts of the privacy and terms pages.
 
 Until all of those are there, nothing can be bought.

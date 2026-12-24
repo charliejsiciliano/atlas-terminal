@@ -103,7 +103,7 @@ function saved() { // where the portfolio is kept
 function suggest(v) {
   const el = $('#fl'), q = fold(v.trim()); if (!q) { el.innerHTML = ''; return; } const o = [];
   for (const [t, n, k] of D.list) { const a = t.toLowerCase(), f = fold(n), s = a === q ? 0 : a.startsWith(q) ? 1 : f.startsWith(q) ? 1.5 : f.includes(' ' + q) ? 2 : q.length > 3 && f.includes(q) ? 3 : 9; if (s < 9) o.push([s + (t in D.more ? 1 : 0), t, n, k]); }
-  const L = o.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length).slice(0, 7); el.innerHTML = L.map(x => `<button data-fadd="${esc(x[1])}"><b>${esc(x[1])}</b><span>${esc(x[2])}</span><small>${x[3]}</small></button>`).join('') || `<p class="mut">${/^[\w.\-]{1,6}$/.test(v.trim()) ? 'Not covered yet. It has the S&P 500, the biggest other US-listed stocks and popular ETFs.' : 'Press Enter to add the list.'}</p>`;
+  const L = o.sort((a, b) => a[0] - b[0] || a[1].length - b[1].length).slice(0, 7); el.innerHTML = L.map(x => `<button data-fadd="${esc(x[1])}"><b>${esc(x[1])}</b><span>${esc(x[2])}</span><small>${x[3]}</small></button>`).join('') || `<p class="mut">${/^[\w.\-]{1,6}$/.test(v.trim()) ? 'Not covered yet. It has the biggest US-listed stocks and popular ETFs.' : 'Press Enter to add the list.'}</p>`;
 }
 function paste(s) { // "AAPL 5000, NVDA 3000" or lines copied from a sheet
   const all = [...s.toUpperCase().matchAll(/([A-Z][A-Z.\-]{0,6})\s*[:=\t ]?\s*\$?\s*([\d,]*\.?\d+)?\s*(%)?/g)].map(m => [find(m[1]), parseFloat((m[2] || '').replace(/,(?=\d{3}\b)/g, '')), m[3], m[1]]), got = all.filter(x => x[0]); if (got.length < 1 || (got.length === 1 && !(got[0][1] > 0))) return false;

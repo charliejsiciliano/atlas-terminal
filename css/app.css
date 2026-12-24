@@ -162,3 +162,4 @@ h1{white-space:nowrap}
 /* Home Screen app on an iPhone: a plain black bar behind the clock. It moves nothing down. */
 @media(display-mode:standalone) and (pointer:coarse){body:before{content:"";position:fixed;top:0;left:0;right:0;height:env(safe-area-inset-top,0px);background-color:#000;z-index:4}}
 .tco{margin-top:16px}
+.mine{max-height:46vh;overflow:auto;margin:0 -8px;scrollbar-width:thin}.mr{display:flex;align-items:center;gap:8px;border-radius:var(--r);padding-right:10px}.mr:hover{background:var(--hover)}.mr>button:first-child{flex:1;min-width:0;padding:8px}.mr b,.mr small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mr b{font-weight:500}.mr small{color:var(--mut);font-size:13px}.mr .lk{flex:none;font-size:14px}

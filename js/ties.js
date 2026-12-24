@@ -1,4 +1,4 @@
-// The lines a country's page shows: who it sells to, who it buys from, and the S&P 500 companies tied to it.
+// The lines a country's page shows: who it sells to, who it buys from, and the large US-listed companies tied to it.
 import { esc, load, DB } from './data.js';
 import { arc } from './globe.js';
 import { PAL } from './charts.js';
@@ -30,5 +30,5 @@ export async function ties(c) { // T.list: [ticker, name, is it based here], big
 }
 export function tieList(c) { // the companies behind the lines, on the Trade tab
   if (T.iso !== c.id || !T.n) return ''; const row = ([t, n]) => `<button class="site" data-co="${t}"><i style="background:${KINDS.co[1]}"></i><span>${esc(n)}</span></button>`, A = T.list.filter(x => x[2]), B = T.list.filter(x => !x[2]), box = (h, L) => L.length ? `<details><summary>${h} (${L.length})</summary>${L.slice(0, 60).map(row).join('')}${L.length > 60 ? `<p class="mut" style="margin-top:8px">The 60 biggest by sales. Search finds the rest.</p>` : ''}</details>` : '';
-  return `<h3>S&P 500 companies</h3>${box('Based here', A)}${box('Tied to it from abroad', B)}<p class="mut" style="margin-top:8px">Tied means it is one of the company's main foreign countries, or home to a key supplier or customer. Sources are on each company's page.</p>`;
+  return `<h3>Large US-listed companies</h3>${box('Based here', A)}${box('Tied to it from abroad', B)}<p class="mut" style="margin-top:8px">Tied means it is one of the company's main foreign countries, or home to a key supplier or customer. Sources are on each company's page.</p>`;
 }

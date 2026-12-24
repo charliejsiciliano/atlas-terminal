@@ -1,4 +1,4 @@
-// Connections: every country's main trade partners and S&P 500 company links, drawn all at once.
+// Connections: every country's main trade partners and company links, drawn all at once.
 import { $, esc, load, DB } from './data.js';
 import { arc } from './globe.js';
 import { S, G } from './app.js';
@@ -18,7 +18,7 @@ export function syncWeb() { // hidden while a panel is open, back when it closes
 function hotOff() { W.hot = 0; G.removeLines('wh1'); G.removeLines('wh2'); }
 export function webBox() { // first rows of Settings
   const chip = (k, n, c, d) => `<button class="wk ${web.on && web[k] ? 'on' : ''}" data-wk="${k}" aria-pressed="${web.on && web[k]}" style="--c:${c}" title="${d}"><i></i>${n}</button>`;
-  return `<div class="wbox"><button class="sw2 ${web.on ? 'on' : ''}" data-web role="switch" aria-checked="${web.on}"><span>Show connections</span><i></i></button><div class="wks">${chip('trade', 'Trade', '#40a8ff', 'Each country\'s top 5 buyers and sellers')}${chip('co', 'Companies', '#ffa833', 'S&P 500 headquarters to their main foreign countries, suppliers and customers')}<button class="wk tgo ${web.time ? 'on' : ''}" data-time aria-label="${web.time ? 'Leave the time view' : 'Play trade links from 1850 to today'}" style="--c:#cfe3f7"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>1850</button></div></div>`;
+  return `<div class="wbox"><button class="sw2 ${web.on ? 'on' : ''}" data-web role="switch" aria-checked="${web.on}"><span>Show connections</span><i></i></button><div class="wks">${chip('trade', 'Trade', '#40a8ff', 'Each country\'s top 5 buyers and sellers')}${chip('co', 'Companies', '#ffa833', 'Large US-listed companies to their main foreign countries, suppliers and customers')}<button class="wk tgo ${web.time ? 'on' : ''}" data-time aria-label="${web.time ? 'Leave the time view' : 'Play trade links from 1850 to today'}" style="--c:#cfe3f7"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>1850</button></div></div>`;
 }
 export async function toggleWeb() {
   web.on = !web.on; say(web.on ? 'web' : 'off'); 
@@ -30,7 +30,7 @@ export async function toggleWeb() {
 export function webKey(k) { web[k] = !web[k]; say(web[k] ? 'on' : 'off'); if (W.hot) hotOff(); syncWeb(); }
 export function webHover(iso) { // light up one country's lines; returns its tooltip
   if (!showing() || !W.trade) return null; if (web.time) return histHover(iso); if (iso !== W.hot) { hotOff(); if (iso) { const m = x => x.a === iso || x.b === iso, t = web.trade ? W.trade.filter(m) : [], c = web.co ? W.co.filter(m) : []; W.hot = iso; W.n = [t.length, new Set(c.map(x => x.t)).size]; if (t.length) G.addLines('wh1', t.map(x => x.s), { raw: 1, color: [...COL.trade, 1], width: 1.7, flow: 1, phase: 1, z: 8 }); if (c.length) G.addLines('wh2', c.map(x => x.s), { raw: 1, color: [...COL.co, .8], width: 1.3, flow: 1, phase: 1, z: 9 }); } G.dirty = true; }
-  if (!iso) return null; const c = DB.by[iso], p = (c.xp || []).slice(0, 3).map(x => DB.by[x[0]]?.n).filter(Boolean); return `<b>${esc(c.n)}</b>${web.trade ? `<div>Main trade links <em>${W.n[0]}</em></div>` : ''}${web.co && W.n[1] ? `<div>S&P 500 companies linked <em>${W.n[1]}</em></div>` : ''}${web.trade && p.length ? `<small>Sells most to ${esc(p.join(', '))}</small>` : ''}`;
+  if (!iso) return null; const c = DB.by[iso], p = (c.xp || []).slice(0, 3).map(x => DB.by[x[0]]?.n).filter(Boolean); return `<b>${esc(c.n)}</b>${web.trade ? `<div>Main trade links <em>${W.n[0]}</em></div>` : ''}${web.co && W.n[1] ? `<div>Large US companies linked <em>${W.n[1]}</em></div>` : ''}${web.trade && p.length ? `<small>Sells most to ${esc(p.join(', '))}</small>` : ''}`;
 }
 
 // ---------------------------------------------------------------- travel through time
@@ -54,7 +54,7 @@ export function playPause() { playing ? pause() : play(); }
 const NOTE = [[1850, 'Steamships and the first telegraph cables are just starting'], [1869, 'The Suez Canal opens'], [1880, 'Railways and steam pull prices together'], [1900, 'The first age of globalization'], [1914, 'World War I cuts trade'], [1920, 'Trade recovers slowly'], [1930, 'The Great Depression and tariffs shrink trade'], [1946, 'Records from 1939 to 1945 are too thin to show'], [1951, 'Postwar rebuilding'], [1957, 'The European Economic Community begins'], [1966, 'Container ships spread around the world'], [1974, 'Oil prices jump'], [1979, 'China opens to trade'], [1990, 'The Cold War ends'], [1995, 'The World Trade Organization begins'], [2002, 'China has joined the World Trade Organization'], [2009, 'The financial crisis hits trade, then it bounces back']];
 function tell() { // year, count and a line of history
   const y = Math.floor(web.year), t = today(); G.dirty = true; if (y === shownYear) return; shownYear = y; const b = $('#tbar'); if (!b) return; b.querySelector('b').textContent = t ? 'Today' : y; const n = t ? 0 : H.count[y - H.from];
-  b.querySelector('span').innerHTML = t ? 'Every country\'s main partners, plus S&P 500 links' : `<em>${n.toLocaleString()}</em> ${n === 1 ? 'link' : 'links'} worth ${H.min}+ a year. ${NOTE.filter(x => x[0] <= y).at(-1)[1]}`; const r = b.querySelector('input'); r.value = Math.min(web.year, END()); r.style.setProperty('--f', (r.value - H.from) / (END() - H.from) * 100 + '%');
+  b.querySelector('span').innerHTML = t ? 'Every country\'s main partners, plus company links' : `<em>${n.toLocaleString()}</em> ${n === 1 ? 'link' : 'links'} worth ${H.min}+ a year. ${NOTE.filter(x => x[0] <= y).at(-1)[1]}`; const r = b.querySelector('input'); r.value = Math.min(web.year, END()); r.style.setProperty('--f', (r.value - H.from) / (END() - H.from) * 100 + '%');
   for (const k of ['trade', 'co']) { const l = G.lines.get('web' + k); if (l) l.show = showing() && t && web[k]; } const h = G.lines.get('webhist'); if (h) h.show = showing() && !t;
 }
 function histHover(iso) {

@@ -13,7 +13,7 @@ const maps = () => S.act.map(a => a.id + (a.year ? '@' + a.year : '')), sheet = 
 function where() { // what is open: its own page, the exact state, and the tab title
   const m = maps(), one = m.length === 1 && !m[0].includes('@');
   if (sheet()) return { key: 'compare', hash: ['compare', ...S.cmp].join('+').toLowerCase(), name: 'Compare countries' };
-  if (S.mode === 'stocks') { const t = S.co?.toLowerCase(); return t ? { key: 'stock-' + t, path: `stock/${t}/`, hash: 'stock-' + t, exact: true, name: companyName(S.co) } : { key: 'stocks', hash: 'stocks', name: 'S&P 500' }; }
+  if (S.mode === 'stocks') { const t = S.co?.toLowerCase(); return t ? { key: 'stock-' + t, path: `stock/${t}/`, hash: 'stock-' + t, exact: true, name: companyName(S.co) } : { key: 'stocks', hash: 'stocks', name: 'US companies' }; }
   if (S.mode === 'portfolio') return { key: 'portfolio', hash: 'portfolio', name: 'Portfolio' };
   if (S.mode === 'events') return { key: 'events', hash: 'events', name: 'Events' };
   if (S.sel) return { key: S.sel, path: `country/${slug(DB.by[S.sel].n)}/`, hash: [S.sel.toLowerCase(), ...m].join('+'), exact: !m.length, name: DB.by[S.sel].n };

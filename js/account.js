@@ -1,6 +1,7 @@
 // Accounts: optional. Signing in with Google keeps the portfolio in step across devices. The server side is worker/index.js.
-const at = p => new URL('api/' + p, document.baseURI).href, call = (p, method = 'GET', body) => fetch(at(p), { method, credentials: 'same-origin', cache: 'no-store', keepalive: method === 'PUT' && JSON.stringify(body).length < 6e4, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
-export const A = { on: false, known: false, in: /(^|; )atlas-in=1/.test(document.cookie), name: null, plus: false, sell: false, until: 0, ending: false, clash: null, late: false, ask: false, retry: location.hash.includes('portfolio-retry') }, signIn = () => at('login') + '?to=' + encodeURIComponent(location.pathname + location.hash.replace(/-retry|#plus.*/, ''));
+const trying = (() => { try { if (location.hash === '#plus-test') sessionStorage.setItem('atlas-try', 1); return sessionStorage.getItem('atlas-try'); } catch { return null; } })(); // this tab is testing the checkout
+const at = p => new URL('api/' + p + (trying ? '?try=1' : ''), document.baseURI).href, call = (p, method = 'GET', body) => fetch(at(p), { method, credentials: 'same-origin', cache: 'no-store', keepalive: method === 'PUT' && JSON.stringify(body).length < 6e4, ...(body ? { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) } : {}) });
+export const A = { on: false, known: false, in: /(^|; )atlas-in=1/.test(document.cookie), name: null, plus: false, sell: false, until: 0, gift: 0, ending: false, clash: null, late: false, ask: false, retry: location.hash.includes('portfolio-retry') }, signIn = () => new URL('api/login', document.baseURI).href + '?to=' + encodeURIComponent(location.pathname + location.hash.replace(/-retry|#plus.*/, ''));
 const heard = []; export const onAccount = f => heard.push(f); const tell = () => heard.forEach(f => f());
 let P = null, timer = 0, sending = false, again = false, seen = 0; // P: how the portfolio is read, replaced and redrawn
 export const link = p => { P = p; };
@@ -13,13 +14,13 @@ function settle(s) { // the account's copy against this device's copy
 }
 export async function check(force) { // is someone signed in, and has the portfolio changed elsewhere
   if (!force && Date.now() - seen < 15000) return; seen = Date.now(); let s; try { const r = await call('me'); if (!r.ok || !/json/.test(r.headers.get('content-type'))) return; s = await r.json(); } catch { return; }
-  A.known = true; A.on = !!s.on; A.in = !!s.in; A.plus = !!s.plus; A.sell = !!s.sell; A.until = s.until || 0; A.ending = !!s.ending; A.name = s.name || null; keepName(); if (!s.in) { if (P.get().rev != null) P.mark(null, false); A.clash = null; } else { A.retry = false; if (!sending) settle(s); } P.draw(); tell();
+  A.known = true; A.on = !!s.on; A.in = !!s.in; A.plus = !!s.plus; A.sell = !!s.sell; A.until = s.until || 0; A.gift = s.gift > Date.now() ? s.gift : 0; A.ending = !!s.ending; A.name = s.name || null; keepName(); if (!s.in) { if (P.get().rev != null) P.mark(null, false); A.clash = null; } else { A.retry = false; if (!sending) settle(s); } P.draw(); tell();
 }
 const keepName = () => { try { A.in && A.name ? localStorage.setItem('atlas-name', A.name) : localStorage.removeItem('atlas-name'); } catch { } }; try { if (A.in) A.name = localStorage.getItem('atlas-name'); } catch { } // shown at once, then checked
 export async function rename(n) { const r = await call('name', 'PUT', { name: n }), s = await r.json(); if (!r.ok) throw 0; A.name = s.name; keepName(); tell(); }
 const want = async (p, m, b) => { const r = await call(p, m, b), o = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(o.error || r.status); e.status = r.status; throw e; } return o; };
 export const buy = async every => (await want('checkout', 'POST', { every })).url, renew = async on => { const o = await want('plan', 'POST', { stop: !on }); A.until = o.until; A.ending = o.ending; tell(); };
-export const toursGet = () => want('tours'), tourPut = (id, t) => want('tours/' + id, 'PUT', t), tourDel = id => want('tours/' + id, 'DELETE', {});
+export const toursGet = () => want('tours'), tourPut = (id, t) => want('tours/' + id, 'PUT', t), tourDel = id => want('tours/' + id, 'DELETE', {}), looksGet = () => want('looks'), lookPut = (id, o) => want('looks/' + id, 'PUT', o), lookDel = id => want('looks/' + id, 'DELETE', {});
 export function saveSoon() { if (!A.in || A.clash) return; clearTimeout(timer); timer = setTimeout(push, 1200); }
 async function push() {
   clearTimeout(timer); if (sending) { again = true; return; } const m = P.get(); if (!A.in || A.clash || m.rev == null) return; sending = true; const was = JSON.stringify(m.d);
