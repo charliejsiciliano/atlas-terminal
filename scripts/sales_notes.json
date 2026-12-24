@@ -24,33 +24,26 @@
   "src": "https://www.sec.gov/Archives/edgar/data/1121788/000119312526056028/grmn-20251227.htm",
   "say": "2025 annual report"
  },
- "CB": {
-  "rows": {
-   "North America": 63,
-   "Europe": 11,
-   "Asia": 20,
-   "Latin America": 6
-  },
-  "src": "https://www.sec.gov/Archives/edgar/data/896159/000089615926000005/cb-20251231.htm",
-  "say": "2025 annual report"
- },
  "UAL": {
   "rows": {
    "United States": 35017,
    "Europe": 11647,
    "Asia Pacific and Latin America": 12406
   },
-  "src": "https://www.stock-analysis-on.net/NASDAQ/Company/United-Airlines-Holdings-Inc/Analysis/Revenues",
+  "src": "https://www.sec.gov/Archives/edgar/data/100517/000010051726000023/ual-20251231.htm",
   "say": "2025 annual report"
  },
  "MCHP": {
   "rows": {
-   "Asia": 661,
-   "United States and Canada": 378,
-   "Europe": 272
+   "United States": 25,
+   "Europe": 21,
+   "China": 18,
+   "Taiwan": 15,
+   "Asia Pacific": 17,
+   "Other foreign": 4
   },
-  "src": "https://www.zacks.com/stock/news/2918396/mchp-q4-earnings-top-estimates-broad-based-demand-recovery-aids-sales",
-  "say": "January to March 2026 results"
+  "src": "https://www.sec.gov/Archives/edgar/data/827054/000082705426000016/mchp-20260331.htm",
+  "say": "annual report"
  },
  "~Samsung Electronics": {
   "home": "KOR",
@@ -63,5 +56,23 @@
   },
   "src": "https://www.samsung.com/global/sustainability/digital-library/facts-figures",
   "say": "2025 figures"
+ },
+ "WYNN": {
+  "rows": {
+   "United States": 48,
+   "Macau": 52
+  },
+  "src": "https://www.sec.gov/Archives/edgar/data/1174922/000117492226000013/wynn-20251231.htm",
+  "say": "annual report"
+ },
+ "DAL": {
+  "rows": {
+   "United States": 44655,
+   "Europe": 10766,
+   "Latin America": 4579,
+   "Asia Pacific": 3364
+  },
+  "src": "https://www.sec.gov/Archives/edgar/data/27904/000002790426000013/dal-20251231.htm",
+  "say": "annual report"
  }
 }

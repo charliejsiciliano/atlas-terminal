@@ -29,6 +29,7 @@ jobs:
           case "$STEPS" in *world*) python scripts/update_data.py 2>&1 | tee cache/world-log.txt || true;; esac
           case "$STEPS" in *companies*) python scripts/build_companies.py $ARGS || true;; esac
           case "$STEPS" in *funds*|*companies*) python scripts/build_funds.py || true;; esac
+          pip install -q numpy && python scripts/build_exposure.py || echo 'exposure kept from last time'
       - name: Save
         run: |
           git config user.name "github-actions[bot]"

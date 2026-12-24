@@ -15,6 +15,7 @@ No build step and no libraries. To run it on your own computer:
 | World events, the "In depth" story, earthquakes, storms | Live, every 5 minutes while Events is open | Wikipedia Current Events, USGS, NASA EONET |
 | Stock prices and company news | Live | TradingView embeds |
 | Country statistics, rates, ratings, debt, conflict counts | Mondays | World Bank, Our World in Data, IMF, Wikipedia |
+| Portfolio exposure: company sales and equipment by place, full ETF holdings, oil and gas flows | Mondays | SEC 10-K, 20-F and N-PORT filings, SEC bulk financial data, Our World in Data energy |
 | Company sites, sales by place, partners, staff | Mondays, when a new annual report is out | SEC 10-K filings, EPA, Wikidata, Follow the Money |
 
 Store locations refresh once a month. Still updated by hand: alliances, undersea cables and the oil chokepoint volumes.

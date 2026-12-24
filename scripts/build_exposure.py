@@ -110,6 +110,10 @@ def tables(t, d):
         SKIP = ('ConsolidationItemsAxis', 'ConcentrationRiskByTypeAxis', 'ConcentrationRiskByBenchmarkAxis'); rest_of = lambda dims, ax: tuple(sorted((k, m) for k, m in dims.items() if k != ax and k not in SKIP)); W = {}
         for tag, dims, v in f['rows']:
             if 'Operating' not in dims.get('ConsolidationItemsAxis', 'Operating'): continue
+            if tag.startswith('Conc'):  # percentages: only shares of the whole company's sales, by country or region
+                bm, ty, pl = dims.get('ConcentrationRiskByBenchmarkAxis', ''), dims.get('ConcentrationRiskByTypeAxis', 'Geographic'), lab(dims['StatementGeographicalAxis']).lower()
+                if 'Geographic' not in ty or not re.search(r'(?i)revenue|sales|premium', bm) or re.search(r'(?i)segment', bm) or v > 1 or pl in B.STN or re.sub(r' \[member\]', '', pl) in B.STN or len(dims) > 3: continue
+                o_ = G[tag, 'StatementGeographicalAxis', ()]; n_ = lab(dims['StatementGeographicalAxis']); o_[n_] = (o_[n_] + v) / 2 if n_ in o_ else v; continue
             W.setdefault((tag, rest_of(dims, '')), v)
             for ax in ('StatementGeographicalAxis', 'SubsegmentsAxis', 'StatementBusinessSegmentsAxis'):
                 if ax in dims: G[tag, ax, rest_of(dims, ax)].setdefault(lab(dims[ax]), v)
@@ -122,15 +126,15 @@ def tables(t, d):
             if rest and rest[0][1] == '+': m = {**m, **G.get((tag, ax, ()), {})}
             pc = tag == 'ConcentrationRiskPercentage'; tot = 1 if pc else T.get(tag) or big; geo = ax == 'StatementGeographicalAxis'; whole = not rest or pc or rest[0][1] == '+'
             if not whole: tot = W.get((tag, rest), 0) or max([W.get((tg, rest), 0) for tg in T] or [0])
-            m = {n: v for n, v in m.items() if v > 0 and label(n)[0] in 'crf' and (geo or not BUSINESS.search(n) and len(n) > 2)}; s = sum(m.values()); K = {label(n)[0] for n in m}; two = len(m) == 2 and K == {'c', 'f'} and any(label(n)[1] == ['USA'] for n in m)
+            m = {n: v for n, v in m.items() if v > 0 and label(n)[0] in 'crf' and (geo or not BUSINESS.search(n) and len(n) > 2 and not re.match(r'(?i)(all |corporate and |corporate / )?others?( segments?| operations)?$', n))}; s = sum(m.values()); K = {label(n)[0] for n in m}; two = len(m) == 2 and K == {'c', 'f'} and any(label(n)[1] == ['USA'] for n in m)
             if s > 1.1 * tot and len(m) > 4 and any(re.match(r'(?i)total ', n) for n in m): m = {n: v for n, v in m.items() if not re.match(r'(?i)total ', n)}; s = sum(m.values())
             if m and (not tot and s > .7 * big or two and s > 1.005 * tot): tot = s
             if not tot or not pc and tot < .7 * big: continue
-            if m and tot and not geo and .03 * tot < s < .5 * tot and not rest and 'USA' not in {i for n in m for i in label(n)[1]} and abs(sum(v for v in G[tag, ax, rest].values() if v > 0) / tot - 1) < .04:  # "Canada" and "International" units next to named US ones
+            if m and tot and not geo and .03 * tot < s < .5 * tot and not rest and 'USA' not in {i for n in m for i in label(n)[1]} and abs(sum(v for v in G[tag, ax, rest].values() if v > 0) / tot - 1) < .08:  # "Canada" and "International" units next to named US ones
                 o.append((([(*label(n), v / tot) for n, v in m.items()] + [('c', ['USA'], 1 - s / tot)], .95), 'facts')); continue
             if not m or s < .3 * tot and not (geo and len(m) == 1 and K == {'f'}): continue
             if not geo and s < .85 * tot: continue
-            if (z := pick(list(m.items()), tot))[0] and not (s < .985 * tot and K >= {'c', 'f'} and len(m) == 2): o.append((z, 'facts'))
+            if (z := pick(list(m.items()), tot) if len(m) > 1 else (pick(list(m.items()), tot)[0], .5))[0] and not (s < .985 * tot and K >= {'c', 'f'} and len(m) == 2): o.append((z, 'facts'))
             if s < .985 * tot and len(m) > 1 and any('USA' in label(n)[1] for n in m) and (s > .85 * tot or K == {'c', 'f'} and geo) and (z := pick(list(m.items()), s))[0] and abs(z[1] - 1) < .02: o.append(((z[0], .97), 'facts'))
     return o, raw.get('ast')
 BUSINESS = re.compile(r'(?i)insur|p&c|commercial|personal|global|franchis|services|bank|store|supply|refin|generation|wealth|advis')
@@ -263,7 +267,7 @@ def energy(S, O, sub):
             if x > .002: add(out, fuel(i), x * w)
     return norm(out)
 
-DOMESTIC = re.compile(r'(?i)utilit|homebuild|managed health|health care facilit|regional bank|water|rail |multi-family|single-family|self-storage|retail reit|office reit|health care reit|hotel|casualty|consumer finance|environmental|gas storage|oil & gas (storage|refin|explor)|food retail|automotive retail|other specialty|construction materials|wireless|integrated telecom|cable')
+DOMESTIC = re.compile(r'(?i)utilit|diversified banks|homebuild|managed health|health care facilit|regional bank|water|rail |multi-family|single-family|self-storage|retail reit|office reit|health care reit|hotel|casualty|consumer finance|environmental|gas storage|oil & gas (storage|refin|explor)|food retail|automotive retail|other specialty|construction materials|wireless|integrated telecom|cable')
 
 # ------------------------------------------------------------- names, so a fund's holdings can be matched to companies
 def key(s):
@@ -331,7 +335,7 @@ def main():
     if TEST: print('home share of sales, foreign filers:', {c: (round(st.median(v), 2), len(v)) for c, v in home.items() if len(v) > 4})
 
     # 4. blend parts for each company
-    def pack(v, floor=4):
+    def pack(v, floor=6):
         z = sorted(((IX[i], round(x * 1e4)) for i, x in v.items() if x > 0), key=lambda r: -r[1]); return [n for i, x in z if x >= floor for n in (i, x)]
     IX = {i: n for n, i in enumerate(ISOS)}; out = {'iso': ISOS, 'on': datetime.date.today().isoformat(), 'miss': round(mae * 100), 'c': {}, 'f': {}}; full = {}
     for t, d in CO.items():
@@ -410,9 +414,9 @@ def main():
         if not v: log('no usable holdings', t); continue
         nm = title(FU[t]['name'] or t); out['f'][t] = [nm, FU[t]['end'], round(v['w'] * 100), *map(pack, v['v']), {k: round(x * 100) for k, x in v['W'].items() if x >= .005}, [y for k, x in sorted(v['top'].items(), key=lambda z: -z[1])[:30] if x >= .002 for y in (k, round(x * 1e4))], {k: round(x * 100) for k, x in v['sect'].items() if x >= .005}]
     # 6. other stocks listed in the US, biggest first
-    more, alias = {}, {}
+    more, alias = {}, {'GOOG': 'GOOGL', 'BRK.A': 'BRK.B', 'FOX': 'FOXA', 'NWS': 'NWSA', 'BF.A': 'BF.B'}; nice = {key(h[0]): h[0] for f_ in ('VEU', 'VT', 'VTI', 'VXUS') for h in FU.get(f_, {}).get('h', []) if not h[0].isupper()}
     if (ROOT / 'cache/tickers.json.gz').exists():
-        for tk, ck, nm in rd(ROOT / 'cache/tickers.json.gz'):
+        for tk, ck, nm in [['TSM', 1046179, 'Taiwan Semiconductor (TSMC)']] + rd(ROOT / 'cache/tickers.json.gz'):
             tk = tk.replace('-', '.'); ck = str(ck)
             if tk in CO or tk in FU or len(more) >= 1400: continue
             if ck in cik: alias[tk] = cik[ck]; continue
@@ -421,13 +425,13 @@ def main():
             if ck in MS and not (MS[ck][2]['n'] and far): v = sec(ck); q = MS[ck][2]; kind = 'n' if q['n'] else 'c' if q['c'] >= .8 else 'r' if q['c'] + q['r'] >= .5 else 'p'
             elif far and (c := abroad(m)): x = issuer(c, m['n']); v = ({}, x, {}, add(add({}, x, .5), {c: .5}), energy(x, {c: 1.0}, industry(m['sic'])[1]), eweight(industry(m['sic'])[1])); kind = 'n'
             else: continue
-            more[tk] = [tidy_name(nm), kind, round(v[5] * 100), *(pack(a, 25) for a in v[:5]), industry(m['sic'])[0] or 'Other']
+            more[tk] = [nice.get(key(nm)) or tidy_name(nm), kind, round(v[5] * 100), *(pack(a, 25) for a in v[:5]), industry(m['sic'])[0] or 'Other']
         dump(X / 'exposure2.json', {'c': more, 'same': alias}); log('other stocks', len(more))
     if len(out['f']) < .8 * len(old.get('f', {})) or len(out['c']) < 400: sys.exit('Too little data, keeping the last exposure file')
     dump(X / 'exposure.json', out); log('exposure', len(out['c']), 'companies,', len(out['f']), 'funds, typical miss', out['miss'], 'points'); return locals()
 def tidy_name(s): s = re.sub(r'\s*/[A-Z]{2,4}/?$', '', s); return re.sub(r'\b(Plc|Nv|Sa|Ag|Se|Adr|Llc|Lp|Usa|Us|Ii|Iii|Ab|Asa)\b', lambda m: m[0].upper(), s.title().replace("'S", "'s")) if s.isupper() else s
 def title(s):
-    s = re.sub(r'\((R|TM|SM)\)|[®™]', '', s, flags=re.I); s = ' '.join(w if not (w.isupper() and len(w) > 4 or w in ('FUND', 'BOND', 'REAL', 'TOTAL', 'INDEX', 'STOCK')) else w.capitalize() for w in s.split()); return re.sub(r'\s*,? ?Series 1$|^Vanguard\s+(?=Vanguard)', '', s).strip()
+    s = re.sub(r'\((R|TM|SM)\)|[®™]', '', s, flags=re.I); s = ' '.join('Cap' if w == 'CAP' else w if not w.isupper() or len(w) < 4 or w in ('MSCI', 'FTSE', 'SPDR', 'EAFE', 'KBWB', 'CRSP', 'STOXX', 'NYSE', 'BRIC', 'REIT') or re.search(r'[\d&.]', w) else w.capitalize() for w in s.split()); return re.sub(r'\s*,? ?Series 1$|^Vanguard\s+(?=Vanguard)', '', s).strip()
 
 
 if __name__ == '__main__': main()
