@@ -7,7 +7,10 @@
   "main": "worker/index.js",
   "assets": { "directory": "./_site", "binding": "ASSETS", "not_found_handling": "404-page", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "atlas-accounts", "database_id": "5de12a3b-a4b0-4949-9d21-a0a93d04da43" }],
-  "vars": { "GOOGLE_CLIENT_ID": "332876246139-3mcsh4ntlutug073g5ivm4f7cg3t3qr2.apps.googleusercontent.com" }, // public by design. Empty turns accounts off
+  "vars": {
+    "GOOGLE_CLIENT_ID": "332876246139-3mcsh4ntlutug073g5ivm4f7cg3t3qr2.apps.googleusercontent.com", // public by design. Empty turns accounts off
+    "PLUS": "open" // "open": Plus is free for anyone signed in. "paid": people pay. See Plus in README.md before switching
+  },
   "observability": { "enabled": false },
   "routes": [
     { "pattern": "atlasterminalapp.com", "custom_domain": true },

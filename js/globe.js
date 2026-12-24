@@ -167,15 +167,18 @@ export class Globe {
     this.sunLL = [wrap(ra - gmst * 15), dec]; this.sun = xyz(...this.sunLL); this.dirty = true;
   }
   resize() {
-    const r = this.cv.getBoundingClientRect(); this.w = Math.max(1, r.width); this.h = Math.max(1, r.height);
-    const dpr = Math.min(devicePixelRatio || 1, 2); this.dpr = dpr;
-    this.cv.width = Math.round(this.w * dpr * this.quality); this.cv.height = Math.round(this.h * dpr * this.quality);
+    const X = this.fix, r = X ? { width: X.w, height: X.h } : this.cv.getBoundingClientRect(); this.w = Math.max(1, r.width); this.h = Math.max(1, r.height); // fix: a set size, while a picture or video is being made
+    const dpr = X ? X.dpr : Math.min(devicePixelRatio || 1, 2); this.dpr = dpr;
+    const q = X ? 1 : this.quality; this.cv.width = Math.round(this.w * dpr * q); this.cv.height = Math.round(this.h * dpr * q);
     this.ov.width = Math.round(this.w * dpr); this.ov.height = Math.round(this.h * dpr); this.dirty = true;
   }
   basis() {
     const a = this.lon * RAD, b = this.lat * RAD; this.D = xyz(this.lon, this.lat); this.R = [Math.cos(a), 0, -Math.sin(a)];
     this.U = [-Math.sin(b) * Math.sin(a), Math.cos(b), -Math.sin(b) * Math.cos(a)]; this.dist = 1 + this.alt;
   }
+  size(fix) { this.fix = fix || null; this.ox = this.oy = this.tox = this.toy = 0; this.resize(); this.basis(); } // null goes back to filling the window
+  shot() { this.basis(); this.draw(); this.paint(); } // draw now, so the canvas can be copied right after
+  get rim2d() { return [(this.ox + 1) / 2 * this.w, (1 - this.oy) / 2 * this.h, F * this.h / 2 / Math.sqrt(this.dist * this.dist - 1)]; } // the globe's outline on screen
   // degrees of latitude per screen pixel at the center, inverted
   get ppd() { return this.h / 2 * F / this.alt * RAD; }
   homeAlt() { const m = Math.min(this.w * .94, this.h * .80) / 2, k = F * this.h / 2 / m; return Math.sqrt(k * k + 1) - 1; }
@@ -224,18 +227,18 @@ export class Globe {
     let flow = false; for (const l of this.lines.values()) if (l.flow && l.show) flow = true;
     if (!moving && !this.dirty && !flow && !this.pulse && !this.drag) return;
     if (!moving && !this.dirty && !this.drag && now - (this.pf || 0) < 30) return; this.pf = now;
-    if (moving) { this.on.move?.(); const c = this.cost = (this.cost ?? 16) * .92 + dt * .08; if (c > 42 && !this.lock && this.quality > .55 && now > 6000) { this.quality -= .15; this.cost = 16; this.resize(); } }
+    if (moving) { this.on.move?.(); const c = this.cost = (this.cost ?? 16) * .92 + dt * .08; if (c > 42 && !this.lock && !this.fix && this.quality > .55 && now > 6000) { this.quality -= .15; this.cost = 16; this.resize(); } }
     this.dirty = false; this.time = now / 1000; this.basis(); this.draw(); this.paint();
   }
   draw() {
     const gl = this.gl, { u } = this.pg; gl.viewport(0, 0, this.cv.width, this.cv.height); gl.disable(gl.BLEND); gl.useProgram(this.pg.p); this.cam(u);
     gl.uniform3fv(u.sun, this.sun); gl.uniform1f(u.theme, this.theme); gl.uniform1f(u.lights, this.lights); gl.uniform1f(u.surfMix, this.surfMix); gl.uniform1f(u.fillOn, this.fillOn); gl.uniform1f(u.borders, this.borders); gl.uniform1f(u.dayNight, this.dayNight);
-    gl.uniform1f(u.alt, this.alt); gl.uniform1f(u.css, this.dpr * this.quality); gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
+    gl.uniform1f(u.alt, this.alt); gl.uniform1f(u.css, this.dpr * (this.fix ? 1 : this.quality)); gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
     gl.uniform1f(u.hover, this.hover); gl.uniform1f(u.sel, this.sel);
     ['day', 'night', 'ids', 'glow', 'surf', 'lut'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[k]); gl.uniform1i(u[k], i); });
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(this.vq); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
-    gl.useProgram(this.pl.p); this.cam(this.pl.u); const s = this.dpr * this.quality;
+    gl.useProgram(this.pl.p); this.cam(this.pl.u); const s = this.dpr * (this.fix ? 1 : this.quality);
     for (const l of [...this.lines.values()].sort((a, b) => a.z - b.z)) { if (!l.show || !l.n) continue; const c = typeof l.color === 'function' ? l.color(this) : l.color; if (c[3] <= 0) continue; gl.uniform4fv(this.pl.u.color, c); gl.uniform1f(this.pl.u.width, (typeof l.width === 'function' ? l.width(this) : l.width) * s); gl.uniform1f(this.pl.u.flow, l.flow); gl.uniform1f(this.pl.u.cap, !l.flow && c[3] > .7 ? 1 : 0); gl.uniform1f(this.pl.u.year, l.year ? l.year() : 0); gl.uniform1f(this.pl.u.time, (this.time * .45) % 1); gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, l.n); }
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (this.points.size) { gl.useProgram(this.pp.p); this.cam(this.pp.u); gl.uniform1f(this.pp.u.scale, s * Math.max(.75, Math.min(2.1, Math.pow(this.ppd / 8, .32)))); gl.uniform1f(this.pp.u.rim, this.rim || 0); for (const p of this.points.values()) { gl.bindVertexArray(p.vao); gl.drawArrays(gl.POINTS, 0, p.n); } }
     gl.bindVertexArray(null);

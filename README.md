@@ -41,6 +41,11 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 | `js/sound.js` | Volume and sound packs. Each folder in `snd/` is one pack of button sounds, `snd/hum/` holds the background hums, the other files are shared |
 | `tex/ids.bin` | Which country each map pixel belongs to, as zlib-packed bytes. Not a picture, because iPhones alter pixel values when they open one. `tex/ids.png` is the backup for old browsers |
 | `js/compare.js`, `js/charts.js` | Comparison screen and charts |
+| `js/stage.js` | Present mode, the laser, and playing a list of stops |
+| `js/tours.js` | The present menu, saved tours and the builder |
+| `js/brief.js`, `js/rundown.js`, `js/alerts.js` | Ranks the day's stories, then plays them or matches them to a portfolio |
+| `js/studio.js`, `js/plot.js`, `js/card.js`, `js/film.js` | Exports: the editor, chart drawing, what goes over the globe, and video |
+| `js/plus.js` | What Plus includes and the box that explains it |
 | `data/indicators.json` | The list of statistics. Add a World Bank code here to add a map |
 | `data/wdi/` | One file per statistic, every country and year |
 | `data/co/` | One file per company, plus store locations |
@@ -67,4 +72,18 @@ Cloudflare runs that script and publishes the result on every push to `main` (se
 
 ## Accounts
 
-Optional Google sign-in keeps a portfolio in step across devices. `worker/index.js` answers only `/api/*` on Cloudflare; every other address is a plain file. The D1 database `atlas-accounts` holds a Google ID number, a first name and the holdings, nothing else. The client ID in `wrangler.jsonc` is public by design; leave it empty to switch accounts off. Google settings: console.cloud.google.com, project Atlas Terminal.
+Optional Google sign-in keeps a portfolio in step across devices. `worker/index.js` answers only `/api/*` on Cloudflare; every other address is a plain file. The D1 database `atlas-accounts` holds a Google ID number, a first name, holdings, tours and, once Plus is for sale, a Stripe subscription number. The client ID in `wrangler.jsonc` is public by design; leave it empty to switch accounts off. Google settings: console.cloud.google.com, project Atlas Terminal.
+
+## Plus
+
+Free: everything on the globe, the daily rundown, present mode with our name on it, 3 saved tours, 1 portfolio. Plus: exports, alerts, your own rundown, 50 tours, 10 portfolios, no watermark. `js/plus.js` explains it, `worker/index.js` enforces the limits on what is saved. Exports happen in the browser, so that gate is only in the page.
+
+`PLUS` in `wrangler.jsonc` is `open`: anyone signed in has it. To start charging:
+
+1. Settle the TradingView and S&P 500 questions first. Both restrict commercial use.
+2. In Stripe, turn on Managed Payments (Stripe then handles sales tax), and make one product with a $5 monthly and a $40 yearly price. The prices shown on the site are in `js/plus.js`.
+3. In Stripe, add a webhook to `https://atlasterminalapp.com/api/stripe` for `checkout.session.completed` and every `customer.subscription` event.
+4. In Cloudflare, add two secrets, `STRIPE_KEY` and `STRIPE_HOOK`. Never put them in this repository.
+5. In `wrangler.jsonc`, set `STRIPE_MONTH` and `STRIPE_YEAR` to the price numbers, `STRIPE_MANAGED` to `yes`, and `PLUS` to `paid`. Update the privacy and terms pages.
+
+Until all of those are there, nothing can be bought.

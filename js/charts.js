@@ -1,5 +1,5 @@
-// Small SVG charts: line, bars, columns, scatter. Each has hover, PNG and CSV.
-import { esc, fmt, save, csv } from './data.js';
+// Small SVG charts: line, bars, columns, scatter. Each has hover and an Export button (js/studio.js).
+import { esc, fmt } from './data.js';
 export const PAL = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
 const INK = '#e8edf2', MUT = '#93a0ae', GRID = 'rgba(160,185,210,.13)', FONT = 'Barlow, sans-serif';
 export function ticks(a, b, n = 5) { if (a === b) { a -= 1; b += 1; } const s = (b - a) / n, m = 10 ** Math.floor(Math.log10(s)), k = [1, 2, 2.5, 5, 10].find(x => x * m >= s) * m, o = []; for (let v = Math.ceil(a / k - 1e-9) * k; v <= b + k * 1e-6; v += k) o.push(Math.abs(v) < k * 1e-9 ? 0 : v); return o; }
@@ -8,24 +8,16 @@ let tip;
 const showTip = (html, x, y) => { tip ||= document.body.appendChild(Object.assign(document.createElement('div'), { className: 'tip' })); tip.innerHTML = html; tip.hidden = false; const w = tip.offsetWidth, h = tip.offsetHeight; tip.style.left = Math.max(6, Math.min(innerWidth - w - 6, x + 14 + w > innerWidth ? x - w - 12 : x + 14)) + 'px'; tip.style.top = Math.max(6, Math.min(innerHeight - h - 6, y - h / 2)) + 'px'; };
 export const hideTip = () => { if (tip) tip.hidden = true; }; export { showTip };
 
-function mount(el, draw, name, rows) {
-  el.classList.add('chart'); el.innerHTML = '<div class="plot"></div>' + (name ? '<div class="dl"><button data-x="png">Save image</button><button data-x="csv">Save data</button></div>' : '');
+function mount(el, draw, name, rows, spec) { // spec: the same chart as data, for the export studio
+  el.classList.add('chart'); el.innerHTML = '<div class="plot"></div>' + (name ? '<div class="dl"><button data-out>Export</button></div>' : '');
   const box = el.firstChild, go = () => { if (box.clientWidth > 40) draw(box, box.clientWidth, box.clientHeight || 200); };
   el._ro?.disconnect(); const ro = el._ro = new ResizeObserver(go); ro.observe(box); go();
-  if (name) el.querySelector('.dl').onclick = async e => {
-    const k = e.target.dataset?.x; if (!k) return; const b = e.target, t = b.textContent; b.textContent = 'Saving';
-    const ok = k === 'csv' ? await save(name + '.csv', csv(rows())) : await png(box.querySelector('svg'), name); b.textContent = ok ? 'Saved' : 'Not saved'; setTimeout(() => b.textContent = t, 1500);
-  };
-}
-async function png(svg, name) {
-  const s = svg.cloneNode(true), w = svg.clientWidth, h = svg.clientHeight; s.setAttribute('xmlns', 'http://www.w3.org/2000/svg'); s.setAttribute('width', w); s.setAttribute('height', h + 46);
-  const wrap = `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h + 46}"><rect width="100%" height="100%" fill="#0c1015"/><text x="14" y="26" fill="${INK}" font-family="Arial" font-size="15" font-weight="600">${esc(name)}</text><g transform="translate(0,38)">${s.innerHTML}</g><text x="${w - 8}" y="26" text-anchor="end" fill="${MUT}" font-family="Arial" font-size="11">Atlas Terminal</text></svg>`;
-  const im = new Image(); im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(wrap); await im.decode(); const c = document.createElement('canvas'); c.width = w * 2; c.height = (h + 46) * 2; const x = c.getContext('2d'); x.scale(2, 2); x.drawImage(im, 0, 0); return save(name + '.png', await new Promise(r => c.toBlob(r, 'image/png')));
+  el._spec = name && spec ? { ...spec, name, rows } : null; if (name) el.querySelector('.dl').onclick = e => { if (e.target.closest('[data-out]')) import('./studio.js').then(m => m.openStudio(el._spec)); };
 }
 const T = (x, y, t, o = '') => `<text x="${x}" y="${y}" fill="${MUT}" font-family="${FONT}" font-size="12" ${o}>${esc(t)}</text>`;
 
 // series: [{name,color,pts:[[x,y]]}]
-export function line(el, S, { unit, name, zero = false, area = false, xfmt = String, labels = true, yfmt } = {}) {
+export function line(el, S, { unit, name, zero = false, area = false, xfmt = String, labels = true, yfmt, src } = {}) {
   S = S.filter(s => s.pts.length); if (!S.length) { el.innerHTML = '<p class="none">No history for this one yet.</p>'; return; }
   const f = yfmt || (v => fmt(v, unit, true)), xs = [...new Set(S.flatMap(s => s.pts.map(p => p[0])))].sort((a, b) => a - b);
   mount(el, (box, W, H) => {
@@ -41,17 +33,17 @@ export function line(el, S, { unit, name, zero = false, area = false, xfmt = Str
     const svg = box.firstChild, hv = svg.querySelector('.hv');
     svg.onpointermove = e => { const r = svg.getBoundingClientRect(), mx = e.clientX - r.left; let x = xs[0]; for (const v of xs) if (Math.abs(X(v) - mx) < Math.abs(X(x) - mx)) x = v; const row = S.map(s => [s, s.pts.find(p => p[0] === x)]).filter(p => p[1]).sort((a, b) => b[1][1] - a[1][1]); hv.innerHTML = `<line x1="${X(x)}" x2="${X(x)}" y1="8" y2="${H - B}" stroke="rgba(200,220,240,.35)"/>` + row.map(([s, p]) => `<circle cx="${X(x)}" cy="${Y(p[1])}" r="4.5" fill="${s.color}" stroke="#0c1015" stroke-width="2"/>`).join(''); showTip(`<b>${esc(xfmt(x))}</b>` + row.map(([s, p]) => `<div><i style="background:${s.color}"></i>${S.length > 1 ? esc(s.name) + ' ' : ''}<em>${esc(yfmt ? yfmt(p[1]) : fmt(p[1], unit))}</em></div>`).join(''), e.clientX, e.clientY); };
     svg.onpointerleave = () => { hv.innerHTML = ''; hideTip(); };
-  }, name, () => [['Year', ...S.map(s => s.name)], ...xs.map(x => [xfmt(x), ...S.map(s => s.pts.find(p => p[0] === x)?.[1])])]);
+  }, name, () => [['Year', ...S.map(s => s.name)], ...xs.map(x => [xfmt(x), ...S.map(s => s.pts.find(p => p[0] === x)?.[1])])], { kind: 'line', S, unit, yfmt, xfmt, src, area });
 }
 // rows: [{name,v,color,note}] horizontal
-export function bars(el, rows, { unit, name, onpick } = {}) {
+export function bars(el, rows, { unit, name, src } = {}) {
   const lo = Math.min(0, ...rows.map(r => r.v)), hi = Math.max(0, ...rows.map(r => r.v)) || 1;
   el.style.setProperty('--rows', rows.length);
   mount(el, (box, W) => {
     const rh = 38, H = rows.length * rh + 8, L = Math.min(W * .32, 14 + Math.max(...rows.map(r => r.name.length)) * 7.4), Rr = 92, X = v => L + (v - lo) / (hi - lo) * (W - L - Rr); box.style.height = H + 'px';
     box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(name)}"><line x1="${X(0)}" x2="${X(0)}" y1="0" y2="${H - 4}" stroke="rgba(160,185,210,.4)"/>${rows.map((r, i) => { const y = i * rh + 8, a = X(Math.min(0, r.v)), w = Math.max(2, Math.abs(X(r.v) - X(0))); return `<g data-i="${i}"><rect x="0" y="${y - 6}" width="${W}" height="${rh}" fill="transparent"/><text x="${L - 10}" y="${y + 16}" text-anchor="end" fill="${INK}" font-family="${FONT}" font-size="14">${esc(r.name)}</text><rect x="${a}" y="${y}" width="${w}" height="22" rx="4" fill="${r.color}"/><rect x="${r.v < 0 ? a + w - Math.min(4, w) : a}" y="${y}" width="${Math.min(4, w)}" height="22" fill="${r.color}"/><text x="${(r.v < 0 ? X(0) : a + w) + 8}" y="${y + 16}" fill="${INK}" font-family="${FONT}" font-size="14" font-weight="600">${esc(fmt(r.v, unit, true))}</text></g>`; }).join('')}</svg>`;
     box.firstChild.onpointermove = e => { const g = e.target.closest('g[data-i]'); if (!g) return; const r = rows[g.dataset.i]; showTip(`<b>${esc(r.name)}</b><div><em>${esc(fmt(r.v, unit))}</em></div>${r.note ? `<small>${esc(r.note)}</small>` : ''}`, e.clientX, e.clientY); }; box.firstChild.onpointerleave = hideTip;
-  }, name, () => [['Country', name], ...rows.map(r => [r.name, r.v])]);
+  }, name, () => [['Country', name], ...rows.map(r => [r.name, r.v])], { kind: 'bars', bars: rows, unit, src });
 }
 export function columns(el, xs, ys, { yfmt = String, color = PAL[0], hot = -1, hotColor = PAL[1] } = {}) {
   mount(el, (box, W, H) => {
@@ -62,7 +54,7 @@ export function columns(el, xs, ys, { yfmt = String, color = PAL[0], hot = -1, h
   });
 }
 // pts: [{id,name,x,y,size,color}]
-export function scatter(el, P, { ux, uy, lx, ly, logx, logy, name, onpick }) {
+export function scatter(el, P, { ux, uy, lx, ly, logx, logy, name, onpick, src }) {
   mount(el, (box, W, H) => {
     const ax = (k, log) => { const v = P.map(p => p[k]); let a = Math.min(...v), b = Math.max(...v); if (log) return [a * .8, b * 1.25, logTicks(a, b)]; const pad = (b - a) * .04 || 1, tk = ticks(a, b, 5); return [a - pad, b + pad, tk]; };
     const [x0, x1, tx] = ax('x', logx), [y0, y1, ty] = ax('y', logy), L = 16 + Math.max(...ty.map(t => fmt(t, uy, true).length)) * 6.3, B = 42, l = Math.log;
@@ -73,5 +65,5 @@ export function scatter(el, P, { ux, uy, lx, ly, logx, logy, name, onpick }) {
     g += P.filter(p => p.color).map(p => `<text x="${X(p.x)}" y="${Y(p.y) - r(p) - 5}" text-anchor="middle" fill="${INK}" stroke="#0c1015" stroke-width="3" paint-order="stroke" font-family="${FONT}" font-size="13" font-weight="600">${esc(p.name)}</text>`).join('');
     box.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="${esc(name)}">${g}</svg>`; const s = box.firstChild;
     s.onpointermove = e => { const R = s.getBoundingClientRect(), mx = e.clientX - R.left, my = e.clientY - R.top; let b = null, bd = 26; for (const p of P) { const d = Math.hypot(X(p.x) - mx, Y(p.y) - my) - r(p) * .6; if (d < bd) { bd = d; b = p; } } s._p = b; if (b) showTip(`<b>${esc(b.name)}</b><div>${esc(lx)} <em>${esc(fmt(b.x, ux))}</em></div><div>${esc(ly)} <em>${esc(fmt(b.y, uy))}</em></div>`, e.clientX, e.clientY); else hideTip(); }; s.onpointerleave = hideTip; s.onclick = () => s._p && onpick?.(s._p.id);
-  }, name, () => [['Country', lx, ly], ...P.map(p => [p.name, p.x, p.y])]);
+  }, name, () => [['Country', lx, ly], ...P.map(p => [p.name, p.x, p.y])], { kind: 'scatter', P, ux, uy, lx, ly, logx, logy, src });
 }

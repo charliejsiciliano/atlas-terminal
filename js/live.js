@@ -45,6 +45,10 @@ export async function world(days, countries) {
   for (const e of L) { const c = e.links.map(l => pos[l]).filter(Boolean).sort((a, b) => a[2] - b[2])[0]; if (c) { e.lon = c[0]; e.lat = c[1]; e.rough = c[2] === 3; } else { const m = countries.find(k => k.n.length > 3 && e.title.includes(k.n)); if (m) { [e.lon, e.lat] = m.lab; e.rough = true; } } }
   return L;
 }
+export async function reads(titles) { // Wikipedia readers per day for each article, over the last 12 days
+  const out = {}; const pull = async t => { let more = ''; for (let i = 0; i < 8; i++) { const r = await j(api('action=query&redirects=1&prop=pageviews&pvipdays=12&titles=' + encodeURIComponent(t.join('|')) + more)), back = {}; for (const x of [...(r.query.normalized || []), ...(r.query.redirects || [])]) (back[x.to] ||= []).push(x.from); for (const p of r.query.pages || []) { if (!p.pageviews) continue; const v = Object.values(p.pageviews).filter(x => x != null), put = (n, d = 0) => { if (v.length) out[n] = v; if (d < 3) (back[n] || []).forEach(m => put(m, d + 1)); }; put(p.title); } if (!r.continue) break; more = '&' + new URLSearchParams(r.continue); } };
+  await Promise.allSettled(Array.from({ length: Math.ceil(titles.length / 50) }, (_, i) => pull(titles.slice(i * 50, i * 50 + 50)))); return out;
+}
 // The biggest ongoing stories: topics that keep getting new entries, counted over a week.
 export function stories(L) {
   const m = new Map(); for (const e of L) for (const t of e.topics || []) { if (/^(List of|Timeline of|\d{4} in )/.test(t.a)) continue; const o = m.get(t.a) || { a: t.a, n: t.n, d: 0, cat: e.cat, items: [], days: new Set() }; o.d = Math.max(o.d, t.d); o.items.push(e); o.days.add(e.t); m.set(t.a, o); }

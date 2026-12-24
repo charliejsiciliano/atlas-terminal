@@ -11,6 +11,11 @@ import { say, whoosh, volume, setVolume, PACKS, packOn, setPack, HUMS, humOn, se
 import { openStocks, openCompany, searchCompanies } from './stocks.js';
 import { openFolio, addToFolio } from './folio.js';
 import { startProfile } from './profile.js';
+import { stage } from './stage.js';
+import { menu, menuClick, startTours } from './tours.js';
+import { rundown, startToday } from './rundown.js';
+import { startAlerts } from './alerts.js';
+import { gate, plusPage } from './plus.js';
 import { startRoutes, sync, share, shareButton } from './route.js';
 import { fold, also, score, near as close } from './names.js';
 
@@ -145,6 +150,15 @@ function drawLegend() { sync();
   }).join('');
 }
 
+export function keyData() { // the same key as plain data, for pictures and video
+  const M = mix(); if (S.mode) return []; return [...S.act].sort((a, b) => (b.id === M.land) - (a.id === M.land)).slice(0, 6).map(a => {
+    const m = meta(a.id), k = kind(a.id), o = { name: m.name + (a.year ? `, ${a.year}` : ''), src: m.src }; if (k === 'data') {
+      if (CAT[a.id]) { const used = new Set(DB.countries.map(c => mv(a, c.id)).filter(v => v != null).map(v => catKey(a.id, v))); o.keys = CAT[a.id].filter((c, i) => used.has(i)).map(c => [c[1], c[0]]); } else if (M.land === a.id) { const q = bins(a), n = q.cut.length + 1; o.ramp = Array.from({ length: n }, (_, i) => q.ramp[n >= 7 ? i : Math.round(i / (n - 1) * 6)]); o.ends = [fmt(q.v[0], m.unit, 1), m.scale === 'd' ? '0' : fmt(q.cut[Math.floor(q.cut.length / 2)], m.unit, 1), fmt(q.v.at(-1), m.unit, 1)]; } else { o.mark = M.color[a.id]; o.say = 'Bigger is higher'; }
+    } else { o.mark = M.color[a.id]; if (a.id === 'plants') o.keys = ['Coal', 'Gas', 'Oil', 'Nuclear', 'Hydro', 'Wind', 'Solar', 'Other'].map((f, i) => [FUELC[i], f]); else if (a.id === 'climate') o.keys = CLIMATE.map(c => [c[1], c[0]]); else if (a.id === 'terrain') { o.ramp = ['#3a6842', '#74864e', '#aa9860', '#a4784e', '#8a624e', '#fafafa']; o.ends = ['Low', '', 'High']; } else if (a.id === 'greenery') { o.ramp = ['#968468', '#807c48', '#6c983e', '#389636', '#187a30']; o.ends = ['Bare', '', 'Dense']; } else if (a.id === 'conflicts') o.say = 'Bigger is deadlier'; else if (a.id === 'chokepoints') o.say = 'Million barrels a day'; }
+    return o; });
+}
+export const relook = () => { for (const a of S.act) a.b = null; applyFill(); drawLegend(); G.dirty = true; };
+
 // ------------------------------------------------ labels and markers
 const box = []; const free = (x, y, w, h) => { for (const b of box) if (x < b[2] && x + w > b[0] && y < b[3] && y + h > b[1]) return false; box.push([x, y, x + w, y + h]); return true; };
 function text(c, t, x, y, o = {}) { c.font = o.font || '500 13px Barlow'; const w = o.w || c.measureText(t).width, h = o.h || 15; const ax = o.left ? x : x - w / 2; if (ax < -40 || ax > G.w || y < 62 || y > G.h) return false; if (!o.force && !free(ax - 3, y - h / 2 - 1, w + 6, h + 2)) return false; if (o.force) box.push([ax - 3, y - h / 2, ax + w + 3, y + h / 2]); c.textAlign = 'left'; c.textBaseline = 'middle'; c.lineWidth = 3; c.strokeStyle = o.halo || 'rgba(3,7,12,.78)'; c.lineJoin = 'round'; c.strokeText(t, ax, y); c.fillStyle = o.color || '#dfe7ee'; c.fillText(t, ax, y); return w; }
@@ -187,10 +201,11 @@ function near(x, y) { // closest plant, airport or port
 }
 let ht = 0;
 function onHover(x, y, e) {
-  if (e.pointerType === 'touch') return; const t = performance.now(); if (t - ht < 32) return; ht = t; const h = hot(x, y), n = h ? h.h : near(x, y); const p = pick(x, y), k = p?.f ? DB.by[p.f.p.iso]?.k || 0 : 0, wt = webHover(k ? p.f.p.iso : 0); const ct = k && S.tipc?.(p.f.p.iso); if (n || wt || ct) showTip(n || wt || ct, e.clientX, e.clientY); else hideTip();
+  if (e.pointerType === 'touch' || (S.stage && !document.body.classList.contains('menus'))) return; const t = performance.now(); if (t - ht < 32) return; ht = t; const h = hot(x, y), n = h ? h.h : near(x, y); const p = pick(x, y), k = p?.f ? DB.by[p.f.p.iso]?.k || 0 : 0, wt = webHover(k ? p.f.p.iso : 0); const ct = k && S.tipc?.(p.f.p.iso); if (n || wt || ct) showTip(n || wt || ct, e.clientX, e.clientY); else hideTip();
    G.ov.style.cursor = h || k ? 'pointer' : ''; if (k !== G.hover) { G.hover = k; G.dirty = true; }
 }
 function onClick(x, y, e) {
+  if (S.stage?.tap(x, y, e)) return;
   $('#hint').style.opacity = 0; if (cat) { cat = null; drawTray(); } const h = hot(x, y); if (h) { if (h.go) h.go(); else showTip(h.h, e.clientX, e.clientY); return; } const n = near(x, y); if (n) { showTip(n, e.clientX, e.clientY); return; } hideTip(); if (S.mode) { const p = S.pick && pick(x, y); if (p?.f) S.pick(p.f.p.iso); return; }
   const ci = hot(x, y, 1); if (ci?.city) return openCity(ci.city); const p = pick(x, y); if (!p?.f) return closePanel(); const iso = p.f.p.iso;
   if (states?.feats && G.alt < 1.1 && S.view.states && (iso === S.sel || G.alt < .45)) { const s = hit(states.feats, ...p.ll); if (s) return openState(s); } openCountry(iso);
@@ -198,7 +213,10 @@ function onClick(x, y, e) {
 
 // ------------------------------------------------ side panel
 export function panel(html) { $('#hint').style.opacity = 0; const p = $('#panel'); p.innerHTML = html; hideTip(); if (!document.body.classList.contains('open')) say('open'); document.body.classList.add('open'); syncWeb(); offset(); p.querySelector('.pb')?.scrollTo(0, 0); }
-function offset() { const o = document.body.classList.contains('open'), m = innerWidth <= 760; G.setOffset(o && !m ? -200 : 0, o && m ? innerHeight * .25 : 0); }
+export function offset() { const c = document.body.classList, o = c.contains('open') && (!c.contains('bare') || c.contains('menus')), m = innerWidth <= 760; G.setOffset(o && !m ? -200 : 0, o && m ? innerHeight * .25 : 0); }
+export const setTab = t => { if (S.sel && !S.mode && !S.st && ['rank', 'trade', 'near', 'info'].includes(t) && t !== S.tab) { S.tab = t; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } };
+export const glow = iso => { const c = DB.by[iso]; G.sel = c?.k || 0; if (c && DB.shapes[iso]) outlineSel(DB.shapes[iso]); else G.removeLines('sel'); G.dirty = true; };
+export const openMenus = on => { menu(on); settings(on); cat = null; drawTray(); hideTip(); };
 export function closePanel(keep) { if (document.body.classList.contains('open')) say('close'); document.body.classList.remove('open'); if (S.mode) { S.mode = S.pins = S.stock = S.tips = S.co = S.tipc = S.pick = null; $('#panel').onclick = null; clearTimeout(S.timer); for (const k of [...G.lines.keys()]) if (k.startsWith('co')) G.removeLines(k); for (const k of [...G.points.keys()]) if (k.startsWith('co')) G.removePoints(k); G.pulse = S.act.some(a => a.id === 'conflicts'); applyFill(); } S.sel = S.st = null; G.sel = 0; G.removeLines('sel'); G.removeLines('trx'); G.removeLines('trm'); offset(); syncWeb(); drawLegend(); mark(); G.lastTouch = performance.now(); }
 const mark = () => document.querySelectorAll('[data-go]').forEach(b => b.classList.toggle('on', b.dataset.go === S.mode));
 const head = (t, s, link = true) => `<div class="ph"><h2>${esc(t)}</h2>${link ? shareButton : ''}<button class="close" data-close aria-label="Close">×</button><p>${s}</p></div>`;
@@ -222,7 +240,7 @@ function tabRank(b, c) {
 async function expand(btn) {
   const w = btn.parentNode, o = w.querySelector('.more'); if (o) return o.remove(); document.querySelectorAll('#panel .more').forEach(x => x.remove()); const id = btn.dataset.ex, m = DB.indBy[id], l = DB.latest[id][S.sel];
   const d = document.createElement('div'); d.className = 'more'; const src = S.sel === 'TWN' && ['gdp', 'gdppc', 'gdpppp', 'growth', 'inflation', 'unemployment', 'exports', 'imports', 'pop', 'density', 'lifeexp', 'milgdp'].includes(id) ? 'CIA World Factbook' : m.src; d.innerHTML = `<p class="mut">${esc(m.desc)} ${id === 'temp' ? '' : `Latest: ${l[1]}.`} Source: ${esc(src)}.</p><div class="ch"></div><div class="acts"><button class="btn" data-map="${id}">Color the globe by this</button></div>`; w.append(d);
-  const s = pts((await series(id))[S.sel]); const el = d.querySelector('.ch'); if (s.length > 1 && m.unit !== 'rating') line(el, [{ name: nm(S.sel), color: S.term ? '#e2962f' : PAL[0], pts: s }], { unit: m.unit, name: `${nm(S.sel)}, ${m.name}`, area: s.every(p => p[1] >= 0) }); else el.remove();
+  const s = pts((await series(id))[S.sel]); const el = d.querySelector('.ch'); if (s.length > 1 && m.unit !== 'rating') line(el, [{ name: nm(S.sel), color: S.term ? '#e2962f' : PAL[0], pts: s }], { unit: m.unit, name: `${nm(S.sel)}, ${m.name}`, src, area: s.every(p => p[1] >= 0) }); else el.remove();
 }
 function tabTrade(b, c) {
   const L = (k, col) => (c[k] || []).map(([i, p]) => `<button class="pt" data-c="${i}" style="--c:${col}"><span>${esc(nm(i))}</span><i style="width:${p / Math.max(...c[k].map(x => x[1])) * 100}%"></i><b>${p}%</b></button>`).join('');
@@ -261,6 +279,7 @@ async function find(q) {
   const places = m => { for (const c of DB.countries) { const s = c.id.toLowerCase() === q ? 0 : m(q, c.n, also('c', c.id)); if (s < 9) A.push([s, c.n, 'Country', () => openCountry(c.id), -(val('pop', c.id) || 0) / 1e10]); } for (const x of maps) { const s = m(q, x.name, also('m', x.id)); if (s < 9) A.push([s + .3, x.name, 'Map', () => showMap(x.id), 0]); } };
   const pair = [...new Set(q.split(/\s+(?:vs\.?|versus|and|&)\s+|\s*,\s*/).map(x => who(x)))]; if (pair.length > 1 && pair.length < 9 && pair.every(Boolean)) A.push([-2, 'Compare ' + pair.map(nm).join(', '), 'Compare', () => { S.cmp = pair; openCompare(); }, 0]);
   const w = q.replace(/\b(of|in|the|for)\b/g, ' ').trim().split(/\s+/); for (let k = 1; k < w.length; k++) for (const [a, b] of [[w.slice(0, k), w.slice(k)], [w.slice(k), w.slice(0, k)]]) { const c = who(a.join(' ')); if (!c) continue; const t = b.join(' '); for (const x of DB.ind) { const s = score(t, x.name, also('m', x.id)), v = val(x.id, c); if (s < 2 && v != null) A.push([s - 1.5, `${nm(c)}: ${x.name}`, fmt(v, x.unit, 1), () => { openCountry(c); showMap2(x.id); }, 0]); } }
+  for (const [w, n, f] of [['present presentation laser tour tours', 'Present', () => menu(true)], ['today rundown news daily', 'Today in 60 seconds', rundown], ['plus subscription export', 'Atlas Plus', () => plusPage()]]) if (q.length > 2 && w.split(' ').some(x => x.startsWith(q))) A.push([.4, n, '', () => setTimeout(f), 0]);
   if (['portfolio', 'my portfolio', 'holdings', 'exposure', 'my stocks', 'etf'].some(w => q.length > 2 && w.startsWith(q))) A.push([-1, 'Portfolio', 'Your holdings on the map', () => S.mode === 'portfolio' || go('portfolio'), 0]);
   places(score); for (const c of comp) A.push([c[0] + .2, c[1], c[2], () => openCompany(c[2]), 0]);
   let n = 0; for (const t of cities) { const s = score(q, t[0]); if (s < 3) { A.push([s + .5, t[0], nm(t[3]), () => openCity(t), n]); if (++n > 40) break; } }
@@ -271,7 +290,7 @@ const finding = on => { if (on === document.body.classList.contains('finding')) 
 const goHit = i => { const h = hl[i]; if (!h) return; $('#hits').hidden = true; $('#q').value = ''; $('#q').blur(); finding(false); h[3](); };
 
 // ------------------------------------------------ wiring
-export function go(k) { if (k === 'compare') return openCompare(S.sel); if (k === S.mode && !(k === 'stocks' && S.co)) return closePanel(); closePanel(); cat = null; drawTray(); if (k !== 'about') S.mode = k; ({ events: openEvents, stocks: openStocks, portfolio: openFolio, about: openAbout })[k](); applyFill(); drawLegend(); mark(); }
+export function go(k, stay) { if (k === 'compare') return openCompare(S.sel); if (!stay && k === S.mode && !(k === 'stocks' && S.co)) return closePanel(); closePanel(); cat = null; drawTray(); if (k !== 'about') S.mode = k; const p = ({ events: openEvents, stocks: openStocks, portfolio: openFolio, about: openAbout })[k](); applyFill(); drawLegend(); mark(); return p; }
 const sndState = () => volume() || humVolume() ? 'On' : 'Off';
 function soundBox() { // one row in Settings that opens to two volume bars, each with its choices
   const part = (id, n, v, list, on, d) => `<div class="sp ${v ? '' : 'dim'}"><div class="vol"><label for="${id}">${n}</label><input id="${id}" type="range" min="0" max="100" step="5" value="${v}" style="--f:${v}%" aria-label="${n} volume"><span>${v ? v + '%' : 'Off'}</span></div><div class="seg four" role="group" aria-label="${n} sound">${list.map(p => `<button data-${d}="${p[0]}" class="${on === p[0] ? 'on' : ''}" aria-pressed="${on === p[0]}">${p[1]}</button>`).join('')}</div></div>`;
@@ -279,13 +298,13 @@ function soundBox() { // one row in Settings that opens to two volume bars, each
 }
 function settings(open) {
   const el = $('#set'); el.hidden = !open; $('#gear').setAttribute('aria-expanded', open); $('#gear').classList.toggle('on', open); if (!open) return; const tg = (id, n) => `<button class="sw2 ${S.view[id] ? 'on' : ''}" data-vw="${id}" role="switch" aria-checked="${!!S.view[id]}"><span>${n}</span><i></i></button>`;
-  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${soundBox()}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab two" data-share><span>Share this view</span><small></small></button><div class="abs"><button class="ab in" data-go="about">About</button><a class="ab in" href="privacy/">Privacy</a><a class="ab in" href="terms/">Terms</a></div>`;
+  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${soundBox()}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab two" data-share><span>Share this view</span><small></small></button><div class="abs"><button class="ab in" data-go="about">About</button><button class="ab in" data-do="plus">Plus</button><a class="ab in" href="privacy/">Privacy</a><a class="ab in" href="terms/">Terms</a></div>`;
 }
 function wire() {
   document.addEventListener('click', e => {
-    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find,#sb')) { $('#hits').hidden = true; finding(false); } if (!e.target.closest('#set,#gear')) settings(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !d.pack && !d.hum && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
+    const t = e.target.closest('button,[data-close]'); if (!e.target.closest('#find,#sb')) { $('#hits').hidden = true; finding(false); } if (!e.target.closest('#set,#gear')) settings(false); if (!e.target.closest('#pop,#pres')) menu(false); if (!t) return; const d = t.dataset; if (!('web' in d) && !d.wk && !d.pack && !d.hum && !('close' in d)) say(d.t || d.vw || d.lay || 'stores' in d ? (t.closest('.on') ? 'off' : 'on') : 'tick');
     if ('share' in d) share(t); else if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
-    else if (t.id === 'sb') finding(true); else if (t.id === 'fx') finding(false); else if (t.id === 'gear') { S.snd = false; settings($('#set').hidden); } else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if ('snd' in d) { S.snd = !S.snd; settings(true); } else if (d.pack) { setPack(d.pack); settings(true); } else if (d.hum) { setHum(d.hum); settings(true); } else if ('web' in d || (d.wk && !web.on)) { if (d.wk) { web.trade = d.wk === 'trade'; web.co = !web.trade; } else if (!web.on && !web.trade && !web.co) web.trade = web.co = true; if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('time' in d) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); settings(false); startTime(); } else if ('tplay' in d) playPause(); else if ('tend' in d) { endTime(); syncWeb(); } else if (d.wk) { webKey(d.wk); if (!web.trade && !web.co) toggleWeb(); settings(true); } else if (d.co) openCompany(d.co); else if (d.pf) addToFolio(d.pf); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
+    else if (t.id === 'sb') finding(true); else if (t.id === 'fx') finding(false); else if (t.id === 'pres') menu(); else if (d.pv) menuClick(t); else if (d.do === 'today') rundown(); else if (d.do === 'plus') { settings(false); plusPage(); } else if (t.id === 'gear') { S.snd = false; settings($('#set').hidden); } else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if ('snd' in d) { S.snd = !S.snd; settings(true); } else if (d.pack) { setPack(d.pack); settings(true); } else if (d.hum) { setHum(d.hum); settings(true); } else if ('web' in d || (d.wk && !web.on)) { if (d.wk) { web.trade = d.wk === 'trade'; web.co = !web.trade; } else if (!web.on && !web.trade && !web.co) web.trade = web.co = true; if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('time' in d) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); settings(false); startTime(); } else if ('tplay' in d) playPause(); else if ('tend' in d) { endTime(); syncWeb(); } else if (d.wk) { webKey(d.wk); if (!web.trade && !web.co) toggleWeb(); settings(true); } else if (d.co) openCompany(d.co); else if (d.pf) addToFolio(d.pf); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
     else if (d.yp) playYears(d.yp); else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } 
     else if (t.parentNode?.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
   });
@@ -294,10 +313,10 @@ function wire() {
   $('#set').addEventListener('change', e => { if (e.target.id === 'vol') setVolume(+e.target.value, true); });
   $('#legend').addEventListener('change', e => e.target.dataset.y && drawLegend());
   let fp = null; $('#q').addEventListener('input', e => { fp = find(e.target.value); }); $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = e.target; Promise.resolve(fp).then(() => find(b.value)).then(() => goHit(hs)); } else if (e.key === 'Escape') { $('#hits').hidden = true; e.target.blur(); finding(false); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hs = (hs + (e.key === 'ArrowDown' ? 1 : -1) + hl.length) % (hl.length || 1); document.querySelectorAll('#hits button').forEach((b, i) => b.classList.toggle('on', i === hs)); } });
-  addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); finding(true); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) { $('#sheet').hidden = true; sync(); } else if (cat) { cat = null; drawTray(); } else closePanel(); } });
+  addEventListener('keydown', e => { if (S.stage) return; if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); finding(true); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) { $('#sheet').hidden = true; sync(); } else if (cat) { cat = null; drawTray(); } else closePanel(); } });
   addEventListener('resize', offset);
-  setInterval(() => { G.setSun(); if (S.view.autospin && !G.spin && !S.sel && !S.mode && !cat && $('#sheet').hidden && G.alt > 1.8 && performance.now() - G.lastTouch > 45000) G.spin = true; }, 15000);
-  startRoutes(); startProfile();
+  setInterval(() => { G.setSun(); if (!S.stage && S.view.autospin && !G.spin && !S.sel && !S.mode && !cat && $('#sheet').hidden && G.alt > 1.8 && performance.now() - G.lastTouch > 45000) G.spin = true; }, 15000);
+  startTours(); startToday(); startRoutes(); startProfile(); startAlerts();
 }
 function look(term) { S.term = term; document.body.classList.toggle('terminal', term); G.theme = term ? 1 : 0; try { localStorage.setItem('atlas-look', term ? 't' : 'r'); } catch { } if (S.sel) { const f = S.st || DB.shapes[S.sel]; if (f && G.lines.has('sel')) outlineSel(f); } G.dirty = true; }
 

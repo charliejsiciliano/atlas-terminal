@@ -1,0 +1,32 @@
+// Atlas Plus: what it includes, who has it, and the box that explains it. Limits are checked again on the server.
+import { $, esc } from './data.js';
+import { A, buy, check, renew, signIn } from './account.js';
+export const PRICE = { month: 5, year: 40 }, FREE = { books: 1, tours: 3 }, PLUS = { books: 10, tours: 50 };
+const LIST = [['Export anything', 'Chart and map pictures, tour videos and spreadsheets, in your colors and sizes'], ['Portfolio alerts', 'Know when something happens in a country your money depends on'], ['Your own daily rundown', 'The globe tour, only for places you are exposed to'], ['50 saved tours', 'Free accounts keep 3'], ['10 portfolios', 'Free accounts keep 1'], ['No watermark', 'When you present or export']];
+let every = 'year', back = null;
+
+// ---- one box for every question the site asks
+export function modal(html, click, cls = '') {
+  let el = $('#modal'); if (!el) { el = document.createElement('div'); el.id = 'modal'; document.body.append(el); el.addEventListener('pointerdown', e => { if (e.target === el) shut(); }); }
+  if (el.hidden || !el.firstChild) back = document.activeElement; el.hidden = false; el.innerHTML = `<div class="mbox ${cls}" role="dialog" aria-modal="true"><button class="close" data-mx aria-label="Close">×</button>${html}</div>`;
+  el.onclick = e => { const b = e.target.closest('button,a'); if (!b) return; if ('mx' in b.dataset) return shut(); click?.(b, e); }; (el.querySelector('input,.btn.go') || el.querySelector('button')).focus({ preventScroll: true }); return el;
+}
+export const shut = () => { const el = $('#modal'); if (!el || el.hidden) return; el.hidden = true; el.innerHTML = ''; back?.focus?.({ preventScroll: true }); if (/^#plus/.test(location.hash)) history.replaceState(null, '', location.pathname); };
+addEventListener('keydown', e => { const el = $('#modal'); if (e.key === 'Escape' && el && !el.hidden) { e.stopImmediatePropagation(); shut(); } }, true);
+
+export function plusPage(why = '') {
+  const day = t => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), sale = A.sell, mine = A.in && A.plus;
+  const foot = mine ? (sale && A.until ? `<p>${A.ending ? `You have Plus until ${day(A.until - 3 * 864e5)}. It will not renew.` : `You have Plus. It renews on ${day(A.until - 3 * 864e5)}.`}</p><div class="acts"><button class="btn" data-p="${A.ending ? 'on' : 'off'}">${A.ending ? 'Keep it going' : 'Stop renewing'}</button></div>` : '<p><b>You have Plus.</b> It is free while Atlas Terminal is new. We will tell you here before that changes.</p>')
+    : sale ? `<div class="seg" role="group" aria-label="Pay every">${[['year', `$${PRICE.year} a year`], ['month', `$${PRICE.month} a month`]].map(([k, n]) => `<button data-p="${k}" class="${every === k ? 'on' : ''}" aria-pressed="${every === k}">${n}</button>`).join('')}</div><div class="acts">${A.in ? '<button class="btn go" data-p="buy">Get Plus</button>' : `<a class="btn go" href="${esc(signIn())}">Sign in to get Plus</a>`}</div><p class="mut">${every === 'year' ? `Works out to $${(PRICE.year / 12).toFixed(2)} a month. ` : ''}Renews until you stop it, which you can do here any time. Tax may be added. <a href="terms/">Terms</a></p>`
+      : A.on ? `<p><b>Free while Atlas Terminal is new.</b> All it takes is a free account.</p><div class="acts"><a class="btn go" href="${esc(signIn())}">Continue with Google</a></div><p class="mut">New here? The same button makes your account. We keep your first name, holdings and tours, not your email. <a href="privacy/">Privacy</a></p>` : '<p>Accounts did not load. Check your connection and try again.</p>';
+  modal(`<h2>Atlas Plus</h2>${why ? `<p class="why">${esc(why)}</p>` : ''}<ul class="pl">${LIST.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>${foot}<p class="say" hidden></p>`, async b => {
+    const p = b.dataset.p, say = t => { const s = $('#modal .say'); if (s) { s.hidden = false; s.textContent = t; } }; if (p === 'year' || p === 'month') { every = p; plusPage(why); } else if (p) { b.disabled = true; try { if (p === 'buy') location.href = await buy(every); else { await renew(p === 'on'); plusPage(); } } catch { b.disabled = false; say('That did not go through. Try again in a minute.'); } }
+  });
+}
+export async function thanks() { // back from paying. Stripe tells the server, which can take a few seconds
+  modal('<h2>Thank you</h2><p>Turning on Plus.</p>'); for (let i = 0; i < 8 && !A.until; i++) { await check(true); if (!A.until) await new Promise(r => setTimeout(r, 1500)); } if (A.until) plusPage(); else modal('<h2>Thank you</h2><p>Your payment went through. Plus turns on within a few minutes. If it does not, write to <a href="mailto:hello@atlasterminalapp.com">hello@atlasterminalapp.com</a>.</p>');
+}
+export async function gate(why) { if (!A.known) await check(true); if (A.in && A.plus) return true; plusPage(why); return false; }
+// The site's name on presentations and videos. Plus can turn it off
+export const marked = () => { if (!A.in || !A.plus) return true; try { return localStorage.getItem('atlas-mark') !== 'off'; } catch { return true; } };
+export const setMark = on => { try { localStorage.setItem('atlas-mark', on ? 'on' : 'off'); } catch { } };

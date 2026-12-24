@@ -4,7 +4,7 @@ set -euo pipefail; cd "$(dirname "$0")/.."
 export V="${V:-$(git rev-parse --short HEAD)}"
 rm -rf _site; mkdir _site; cp -r index.html manifest.webmanifest css js fonts geo tex data snd icons privacy terms _headers _site/; touch _site/.nojekyll
 ( cd _site
-  sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#" js/*.js
+  sed -i -E "s#(from '\./[a-z]+\.js)'#\1?v=$V'#g; s#import\('(\./[a-z]+\.js)'\)#import('\1?v=$V')#g" js/*.js
   sed -i -E "s#(css/app\.css|js/app\.js)\"#\1?v=$V\"#" index.html
   sed -i "s#const REL = ''#const REL = '?v=$V'#" js/data.js
   grep -c "v=$V" index.html js/app.js js/data.js )
