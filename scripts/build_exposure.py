@@ -371,7 +371,7 @@ def main():
     def abroad(m): c = m['c'] or m['inc']; return TAX[c] if c in TAX else ISO2.get(c)
     def country(h):
         c, i = h[3], h[1][:2]
-        if c == 'HK' and i == 'KY': c = 'CN'
+        if c == 'HK' and i in ('KY', 'CN', 'BM'): c = 'CN'
         c = i if c in ('KY', 'BM', 'VG', 'JE', 'GG', 'XX', '', 'N/A') and i in ISO2 and i not in TAX else c; return TAX[c] if c in TAX else ISO2.get(c)
     CASH = re.compile(r'(?i)liquidity fund|cash funds|money market|treasury obligations|government & agency|state street (global advisors|institutional|navigator)|securities lending|collateral|repurchase|blackrock (funds iii|global$)')
     def fund(t, depth=0):
@@ -391,6 +391,7 @@ def main():
                 for j in (0, 2, 4): add(A[j], {c: pct})
                 W['bond'] += pct; tot += pct; sect['Bonds'] += pct; continue
             if T_: v = full[T_]; W['sp'] += pct; top[T_] += pct; sect[CO[T_]['sector']] += pct
+            elif n in ABROAD: v = ABROAD[n]; W['sec'] += pct; sect['Other'] += pct
             elif n and n in mk and mk[n] in MS and not (MS[mk[n]][2]['n'] and c and c != 'USA'): v = sec(mk[n]); W['sec' if not MS[mk[n]][2]['n'] else 'silent'] += pct; sect[industry(M[mk[n]]['sic'])[0] or 'Other'] += pct
             elif c == 'USA': v = USONLY; W['silent'] += pct; sect['Other'] += pct
             elif c: x = issuer(c, h[0]); k_ = ('iss', c, bool(LOCAL.search(h[0]))); other.setdefault(k_, ({}, x, {}, add(add({}, x, .5), {c: .5}), energy(x, {c: 1.0}, None), .08)); v = other[k_]; W['country'] += pct; sect['Other'] += pct
@@ -400,13 +401,31 @@ def main():
             if n and not T_ and h[4] >= 1: top['~' + h[0][:40]] += pct
         if not tot: return None
         return {'v': [norm(a, sum(a.values()) / tot) for a in A], 'w': we / tot, 'top': {k: v / tot for k, v in top.items()}, 'sect': {k: v / tot for k, v in sect.items()}, 'W': {k: v / tot for k, v in W.items()}, 'tot': tot}
+    ABROAD, seen = {}, set()
+    for k, a in notes.items():
+        if k[0] == '~': c_ = a['home']; r, e, _ = sales([(*label(x), y) for x, y in a['rows'].items()], {}, c_); ABROAD[key(k[1:])] = (r, e, {}, add(add(add({}, r, .5), e, .5), {c_: .5}), energy(add(dict(r), e), {c_: 1.0}, None), .1)
     USONLY = ({}, add({'USA': .97}, spread(None, {}, skip={'USA'}), .03), {}, {'USA': 1.0}, fuel('USA'), .08)
     for t in FU:
         v = fund(t)
         if not v: log('no usable holdings', t); continue
         nm = title(FU[t]['name'] or t); out['f'][t] = [nm, FU[t]['end'], round(v['w'] * 100), *map(pack, v['v']), {k: round(x * 100) for k, x in v['W'].items() if x >= .005}, [y for k, x in sorted(v['top'].items(), key=lambda z: -z[1])[:30] if x >= .002 for y in (k, round(x * 1e4))], {k: round(x * 100) for k, x in v['sect'].items() if x >= .005}]
+    # 6. other stocks listed in the US, biggest first
+    more, alias = {}, {}
+    if (ROOT / 'cache/tickers.json.gz').exists():
+        for tk, ck, nm in rd(ROOT / 'cache/tickers.json.gz'):
+            tk = tk.replace('-', '.'); ck = str(ck)
+            if tk in CO or tk in FU or len(more) >= 1400: continue
+            if ck in cik: alias[tk] = cik[ck]; continue
+            if ck not in M or ck in seen or not M[ck]['sic'] or M[ck]['sic'] == '6221' or len(tk) > 5: continue
+            seen.add(ck); m = M[ck]; far = m['form'][:2] in ('20', '40')
+            if ck in MS and not (MS[ck][2]['n'] and far): v = sec(ck); q = MS[ck][2]; kind = 'n' if q['n'] else 'c' if q['c'] >= .8 else 'r' if q['c'] + q['r'] >= .5 else 'p'
+            elif far and (c := abroad(m)): x = issuer(c, m['n']); v = ({}, x, {}, add(add({}, x, .5), {c: .5}), energy(x, {c: 1.0}, industry(m['sic'])[1]), eweight(industry(m['sic'])[1])); kind = 'n'
+            else: continue
+            more[tk] = [tidy_name(nm), kind, round(v[5] * 100), *(pack(a, 25) for a in v[:5]), industry(m['sic'])[0] or 'Other']
+        dump(X / 'exposure2.json', {'c': more, 'same': alias}); log('other stocks', len(more))
     if len(out['f']) < .8 * len(old.get('f', {})) or len(out['c']) < 400: sys.exit('Too little data, keeping the last exposure file')
     dump(X / 'exposure.json', out); log('exposure', len(out['c']), 'companies,', len(out['f']), 'funds, typical miss', out['miss'], 'points'); return locals()
+def tidy_name(s): s = re.sub(r'\s*/[A-Z]{2,4}/?$', '', s); return re.sub(r'\b(Plc|Nv|Sa|Ag|Se|Adr|Llc|Lp|Usa|Us|Ii|Iii|Ab|Asa)\b', lambda m: m[0].upper(), s.title().replace("'S", "'s")) if s.isupper() else s
 def title(s):
     s = re.sub(r'\((R|TM|SM)\)|[®™]', '', s, flags=re.I); s = ' '.join(w if not (w.isupper() and len(w) > 4 or w in ('FUND', 'BOND', 'REAL', 'TOTAL', 'INDEX', 'STOCK')) else w.capitalize() for w in s.split()); return re.sub(r'\s*,? ?Series 1$|^Vanguard\s+(?=Vanguard)', '', s).strip()
 
