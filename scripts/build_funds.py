@@ -14,7 +14,7 @@ def save(p, o): p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(gzip.
 
 def facts(d):
     base = d['url'].rsplit('/', 1)[0] + '/'; p = ROOT / f'cache/facts/{d["t"]}.json.gz'
-    if p.exists() and (o := json.loads(gzip.decompress(p.read_bytes()))).get('v') == 2 and o['url'] == d['url']: return 'kept'
+    if p.exists() and (o := json.loads(gzip.decompress(p.read_bytes()))).get('v') == 3 and o['url'] == d['url']: return 'kept'
     names = [x['name'] for x in js(get(base + 'index.json', True))['directory']['item']]
     inst = [n for n in names if n.endswith('_htm.xml')] or [n for n in names if re.match(r'[\w\-]+-\d{8}\.xml$', n)]; lab = [n for n in names if n.endswith('_lab.xml')]
     if not inst: return 'no data file'
@@ -31,13 +31,14 @@ def facts(d):
     rows, end = [], max((v[1] for v in ctx.values() if v[1] <= d['filed']), default='')
     for el in root:
         tag = el.tag.split('}')[-1]
-        if tag not in B.REV or el.get('contextRef') not in ctx: continue
+        if el.get('contextRef') not in ctx: continue
         dims, e = ctx[el.get('contextRef')]
+        if tag not in B.REV and not (tag == 'ConcentrationRiskPercentage' and 'StatementGeographicalAxis' in dims): continue
         try: v = float(el.text)
         except (TypeError, ValueError): continue
-        if e == end and len(dims) <= 3: rows.append([tag, dims, v])
+        if e == end and len(dims) <= 4: rows.append([tag, dims, v])
     used = {m.split(':')[-1] for r in rows for m in r[1].values()}
-    save(p, {'v': 2, 'url': d['url'], 'end': end, 'rows': rows, 'labels': {k: labels[k] for k in used if k in labels}}); return len(rows)
+    save(p, {'v': 3, 'url': d['url'], 'end': end, 'rows': rows, 'labels': {k: labels[k] for k in used if k in labels}}); return len(rows)
 
 GEO_TAGS = {t: n for n, t in enumerate(B.REV + ['Revenue', 'RevenueFromContractsWithCustomers', 'RevenueFromSaleOfGoods', 'RevenueFromInterest', 'InterestAndDividendIncomeOperating'])}
 AST_TAGS = set(B.AST) | {'NoncurrentAssetsOtherThanFinancialInstrumentsDeferredTaxAssetsPostemploymentBenefitAssetsAndRightsArisingUnderInsuranceContracts', 'PropertyPlantAndEquipment'}
