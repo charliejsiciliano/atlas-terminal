@@ -121,7 +121,7 @@ def tables(t, d):
             if rest and rest[0][1] == '+': m = {**m, **G.get((tag, ax, ()), {})}
             pc = tag == 'ConcentrationRiskPercentage'; tot = 1 if pc else T.get(tag) or big; geo = ax == 'StatementGeographicalAxis'; whole = not rest or pc or rest[0][1] == '+'
             if not whole: tot = W.get((tag, rest), 0) or max([W.get((tg, rest), 0) for tg in T] or [0])
-            m = {n: v for n, v in m.items() if v > 0 and label(n)[0] in 'crf' and (geo or not BUSINESS.search(n))}; s = sum(m.values()); K = {label(n)[0] for n in m}; two = len(m) == 2 and K == {'c', 'f'} and any(label(n)[1] == ['USA'] for n in m)
+            m = {n: v for n, v in m.items() if v > 0 and label(n)[0] in 'crf' and (geo or not BUSINESS.search(n) and len(n) > 2)}; s = sum(m.values()); K = {label(n)[0] for n in m}; two = len(m) == 2 and K == {'c', 'f'} and any(label(n)[1] == ['USA'] for n in m)
             if s > 1.1 * tot and len(m) > 4 and any(re.match(r'(?i)total ', n) for n in m): m = {n: v for n, v in m.items() if not re.match(r'(?i)total ', n)}; s = sum(m.values())
             if m and (not tot and s > .7 * big or two and s > 1.005 * tot): tot = s
             if not tot or not pc and tot < .7 * big: continue

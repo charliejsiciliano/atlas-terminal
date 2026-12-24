@@ -1,0 +1,55 @@
+{
+ "ISRG": {
+  "rows": {
+   "United States": 68,
+   "International": 32
+  },
+  "src": "https://app.edgar.tools/companies/ISRG/disclosures/segments",
+  "say": "2025 annual report"
+ },
+ "GLW": {
+  "rows": {
+   "United States": 43,
+   "International": 57
+  },
+  "src": "https://tracenable.com/company/corning/revenue-by-geographic-segment",
+  "say": "2025 annual report"
+ },
+ "GRMN": {
+  "rows": {
+   "Americas": 3454,
+   "EMEA": 2742,
+   "APAC": 1050
+  },
+  "src": "https://www.sec.gov/Archives/edgar/data/1121788/000119312526056028/grmn-20251227.htm",
+  "say": "2025 annual report"
+ },
+ "CB": {
+  "rows": {
+   "North America": 63,
+   "Europe": 11,
+   "Asia": 20,
+   "Latin America": 6
+  },
+  "src": "https://www.sec.gov/Archives/edgar/data/896159/000089615926000005/cb-20251231.htm",
+  "say": "2025 annual report"
+ },
+ "UAL": {
+  "rows": {
+   "United States": 35017,
+   "Europe": 11647,
+   "Asia Pacific and Latin America": 12406
+  },
+  "src": "https://www.stock-analysis-on.net/NASDAQ/Company/United-Airlines-Holdings-Inc/Analysis/Revenues",
+  "say": "2025 annual report"
+ },
+ "MCHP": {
+  "rows": {
+   "Asia": 661,
+   "United States and Canada": 378,
+   "Europe": 272
+  },
+  "src": "https://www.zacks.com/stock/news/2918396/mchp-q4-earnings-top-estimates-broad-based-demand-recovery-aids-sales",
+  "say": "January to March 2026 results"
+ }
+}
