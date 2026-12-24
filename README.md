@@ -37,6 +37,8 @@ Actions tab, **Update data**, Run workflow. Options: `--tickers AAPL,NVDA` for s
 | `js/app.js` | Maps, legend, clicking, side panel, search, settings |
 | `js/stocks.js` | Company list and company pages |
 | `js/events.js`, `js/live.js` | Live events, prices and news |
+| `js/sky.js` | The sky behind the globe: stars, Milky Way, galaxies, shooting stars |
+| `js/ties.js` | The lines on a country's page: trade partners and S&P 500 companies |
 | `js/web.js` | The connections view: trade and company lines all at once, and the 1850 to today time view |
 | `js/sound.js` | Volume and sound packs. Each folder in `snd/` is one pack of button sounds, `snd/hum/` holds the background hums, the other files are shared |
 | `tex/ids.bin` | Which country each map pixel belongs to, as zlib-packed bytes. Not a picture, because iPhones alter pixel values when they open one. `tex/ids.png` is the backup for old browsers |

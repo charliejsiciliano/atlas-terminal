@@ -1,5 +1,6 @@
 // Globe renderer. Plain WebGL2 for the sphere, borders, arcs and dots,
 // plus a 2D canvas on top for labels, circles and pins.
+import { BAND_FS, Meteors, SKY, galaxies, setGalaxies } from './sky.js';
 const RAD = Math.PI / 180, F = 1 / Math.tan(15 * RAD);
 export const MIN_ALT = 0.06, MAX_ALT = 9;
 
@@ -20,12 +21,7 @@ uniform vec3 R,U,D,sun; uniform vec2 off; uniform float dist,asp,f,theme,surfMix
 uniform sampler2D day,night,ids,glow,surf,lut;
 uniform float hover,sel;
 const float PI=3.14159265, RD=PI/180.;
-float h1(vec3 p){ p=fract(p*.3183099+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
-vec3 stars(vec3 d){
-  vec3 c=vec3(0.);
-  for(int k=0;k<2;k++){ float s=k==0?90.:170.; vec3 q=d*s, i=floor(q), g=fract(q)-.5; float h=h1(i+float(k)*7.);
-    if(h>.985){ float r=length(g-(vec3(h1(i+1.),h1(i+2.),h1(i+3.))-.5)*.5); float w=(1.-smoothstep(.0,.16,r)); c+=w*(h-.985)/.015*mix(vec3(.62,.72,.95),vec3(1.,.93,.82),h1(i+5.))*(k==0?.85:.45);} }
-  return c; }
+${SKY}
 // a country in several groups wears all their colors as stripes: row 0 of the color table is its color, rows 1 to 7 the extra ones
 float ST=0.,SW=1.;
 vec4 ink(int id){ vec4 c=texelFetch(lut,ivec2(id,0),0); int n=1; for(;n<8;n++) if(texelFetch(lut,ivec2(id,n),0).a<=0.) break; if(n==1) return c;
@@ -51,7 +47,8 @@ void main(){
   if(disc<0.){
     vec3 cp=normalize(C-rd*b); float s=dot(cp,sun); float lit=mix(.30,1.,smoothstep(-.35,.35,s)); lit=mix(.30,lit,dayNight*(1.-theme));
     float g=exp(-(imp-1.)*26.)*.62+exp(-(imp-1.)*7.)*.13;
-    vec3 col=stars(rd)*(1.-exp(-(imp-1.)*30.)*.8)*mix(1.,.55,theme)+atm*g*lit*mix(1.,.40,theme);
+    vec3 st=space(rd,vec2(v.x*asp,v.y),asp,css*px*f/alt)*(1.-exp(-(imp-1.)*30.)*.8); st=mix(st,dot(st,vec3(.3,.5,.2))*vec3(1.,.70,.36)*.8,theme);
+    vec3 col=st+atm*g*lit*mix(1.,.40,theme)+(h1(vec3(gl_FragCoord.xy,1.))-.5)/255.;
     o=vec4(col,1.); return; }
   vec3 P=C+rd*(-b-sqrt(disc)); vec3 N=normalize(P);
   float lon=atan(N.x,N.z), lat=asin(clamp(N.y,-1.,1.));
@@ -99,7 +96,7 @@ const LINE_VS = `#version 300 es
 precision highp float;
 in vec2 q; in vec3 a; in vec3 b; in vec2 tt; in vec2 iv; out float t; out float e; out float k; out float al; out float ax; flat out float len;
 uniform float width,year,cap;${PROJ}
-void main(){ vec4 A=proj(a), B=proj(b); vec2 sa=A.xy/A.w*view, sb=B.xy/B.w*view; vec2 d=sb-sa; float L=length(d); d=L>1e-4?d/L:vec2(1.,0.); vec2 n=vec2(-d.y,d.x);
+void main(){ vec4 A=proj(a), B=proj(b); if(A.w<.02||B.w<.02){ gl_Position=vec4(2.,2.,2.,1.); return; } vec2 sa=A.xy/A.w*view, sb=B.xy/B.w*view; vec2 d=sb-sa; float L=length(d); d=L>1e-4?d/L:vec2(1.,0.); vec2 n=vec2(-d.y,d.x);
   vec4 P=q.x<.5?A:B; float x=(q.x*2.-1.)*cap*(width+1.); vec2 s=(q.x<.5?sa:sb)+n*q.y*(width+1.)+d*x; ax=q.x*L+x; len=L; t=mix(tt.x,tt.y,q.x); e=q.y*(width+1.); k=vis(q.x<.5?a:b); al=1.; if(year>0.){ if(year<iv.x||year>=iv.y+1.){ gl_Position=vec4(2.,2.,2.,1.); al=0.; return; } al=1.+1.6*exp(-(year-iv.x)*.45); } gl_Position=vec4(s/view*P.w,0.,P.w); }`;
 const LINE_FS = `#version 300 es
 precision highp float; in float t,e,k,al,ax; flat in float len; out vec4 o; uniform vec4 color; uniform float width,flow,time,cap;
@@ -122,12 +119,12 @@ export class Globe {
     this.lines = new Map(); this.points = new Map(); this.painters = []; this.pulse = false; this.lastTouch = 0; this.quality = 1;
     this.on = {}; this.time = 0; this.lock = /[?&]hq/.test(location.search);
     this.pg = this.prog(GLOBE_VS, GLOBE_FS); this.pl = this.prog(LINE_VS, LINE_FS); this.pp = this.prog(PT_VS, PT_FS);
-    this.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
+    this.meteors = new Meteors(); this.gx = galaxies(); this.quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
     this.lq = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, this.lq); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, -1, 1, -1, 0, 1, 1, 1]), gl.STATIC_DRAW);
     this.vq = gl.createVertexArray(); gl.bindVertexArray(this.vq); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); const l = gl.getAttribLocation(this.pg.p, 'p'); gl.enableVertexAttribArray(l); gl.vertexAttribPointer(l, 2, gl.FLOAT, false, 0, 0); gl.bindVertexArray(null);
     const blank = () => { const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255])); return t; };
     this.tex = { day: blank(), night: blank(), ids: blank(), glow: blank(), surf: blank(), lut: gl.createTexture() };
-    this.lut = new Uint8Array(256 * 4 * 8); this.setLut();
+    this.tex.sky = this.band(); this.lut = new Uint8Array(256 * 4 * 8); this.setLut();
     this.resize(); this.bind(); this.setSun();
     new ResizeObserver(() => this.resize()).observe(glCanvas);
     const loop = t => { this.frame(t); requestAnimationFrame(loop); }; requestAnimationFrame(loop);
@@ -138,6 +135,12 @@ export class Globe {
     gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const u = {}; for (let i = 0, n = gl.getProgramParameter(p, gl.ACTIVE_UNIFORMS); i < n; i++) { const a = gl.getActiveUniform(p, i); u[a.name] = gl.getUniformLocation(p, a.name); }
     return { p, u };
+  }
+  band() { // paints the Milky Way once, to look up from then on
+    const gl = this.gl, w = 2048, h = 1024, t = gl.createTexture(), f = gl.createFramebuffer(), p = this.prog(GLOBE_VS, BAND_FS); gl.bindTexture(gl.TEXTURE_2D, t); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, f); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0); gl.viewport(0, 0, w, h); gl.disable(gl.BLEND); gl.useProgram(p.p); const a = gl.getAttribLocation(p.p, 'p'), v = gl.createVertexArray(); gl.bindVertexArray(v); gl.bindBuffer(gl.ARRAY_BUFFER, this.quad); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4); gl.bindVertexArray(null); gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.deleteFramebuffer(f); gl.deleteVertexArray(v); gl.deleteProgram(p.p); return t;
   }
   // The country map holds a country number in every pixel, so it has to arrive exact. iPhones dither decoded
   // images, which turned some pixels into the next country on the list. So it ships as plain bytes, not a picture.
@@ -224,7 +227,7 @@ export class Globe {
     else if (this.spin && !this.drag) { this.lon = wrap(this.lon + dt * .0028); moving = true; }
     else if (!this.drag && (Math.abs(this.vx) + Math.abs(this.vy) > .0004)) { this.lon = wrap(this.lon + this.vx * dt); this.lat = Math.max(-88, Math.min(88, this.lat + this.vy * dt)); const k = Math.pow(.9955, dt); this.vx *= k; this.vy *= k; moving = true; }
     for (const [a, b] of [['ox', 'tox'], ['oy', 'toy']]) { const d = this[b] - this[a]; if (Math.abs(d) > .0004) { this[a] += d * Math.min(1, dt * .009); moving = true; } }
-    let flow = false; for (const l of this.lines.values()) if (l.flow && l.show) flow = true;
+    if (this.meteors.due(now, this)) this.dirty = true; let flow = false; for (const l of this.lines.values()) if (l.flow && l.show) flow = true;
     if (!moving && !this.dirty && !flow && !this.pulse && !this.drag) return;
     if (!moving && !this.dirty && !this.drag && now - (this.pf || 0) < 30) return; this.pf = now;
     if (moving) { this.on.move?.(); const c = this.cost = (this.cost ?? 16) * .92 + dt * .08; if (c > 42 && !this.lock && !this.fix && this.quality > .55 && now > 6000) { this.quality -= .15; this.cost = 16; this.resize(); } }
@@ -235,7 +238,8 @@ export class Globe {
     gl.uniform3fv(u.sun, this.sun); gl.uniform1f(u.theme, this.theme); gl.uniform1f(u.lights, this.lights); gl.uniform1f(u.surfMix, this.surfMix); gl.uniform1f(u.fillOn, this.fillOn); gl.uniform1f(u.borders, this.borders); gl.uniform1f(u.dayNight, this.dayNight);
     gl.uniform1f(u.alt, this.alt); gl.uniform1f(u.css, this.dpr * (this.fix ? 1 : this.quality)); gl.uniform1f(u.px, this.alt * 2 / F / this.cv.height); gl.uniform1f(u.glowK, (this.theme ? .55 : .34) * Math.max(.10, Math.min(1, (this.alt - .1) / 1.6)));
     gl.uniform1f(u.hover, this.hover); gl.uniform1f(u.sel, this.sel);
-    ['day', 'night', 'ids', 'glow', 'surf', 'lut'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[k]); gl.uniform1i(u[k], i); });
+    this.meteors.set(gl, u, performance.now(), this); setGalaxies(gl, u, this.gx, this.D, this.w / this.h);
+    ['day', 'night', 'ids', 'glow', 'surf', 'lut', 'sky'].forEach((k, i) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, this.tex[k]); gl.uniform1i(u[k], i); });
     gl.activeTexture(gl.TEXTURE0); gl.bindVertexArray(this.vq); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.useProgram(this.pl.p); this.cam(this.pl.u); const s = this.dpr * (this.fix ? 1 : this.quality);

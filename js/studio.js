@@ -36,7 +36,7 @@ async function click(e) {
 }
 function input(e) { const d = e.target.dataset, v = e.target.value; if (d.t) o[d.t] = v; else if (d.r) { o[d.r] = +v; e.target.style.setProperty('--f', (v - e.target.min) / (e.target.max - e.target.min) * 100 + '%'); remember(); } else if (d.n) o.colors = { ...o.colors, [d.n]: v }; else if (d.c) { o[d.c] = v; remember(); } else return; draw(); }
 // ---- the globe picture
-function frame() { const f = FRAME[o.at] || FRAME.slide; G.size(f); G.alt = Math.max(.05, Math.min(9, o.cam ? o.cam * G.homeAlt() : o.raw[0] * (G.h / o.raw[1]) / (Math.min(G.w, G.h) / o.raw[2]))); }
+function frame() { const f = FRAME[o.at] || FRAME.slide; G.size({ ...f, still: 1 }); G.alt = Math.max(.05, Math.min(9, o.cam ? o.cam * G.homeAlt() : o.raw[0] * (G.h / o.raw[1]) / (Math.min(G.w, G.h) / o.raw[2]))); }
 function shoot() {
   const f = FRAME[o.at] || FRAME.slide, cv = document.createElement('canvas'), c = cv.getContext('2d'); cv.width = f.w * f.dpr; cv.height = f.h * f.dpr; c.scale(f.dpr, f.dpr); G.shot(); const bg = { space: 'space', dark: '#0c1015', white: '#ffffff', clear: null, custom: o.bgc }[o.bg], white = o.bg === 'white' || (o.bg === 'custom' && parseInt(o.bgc.slice(3, 5), 16) > 150); globe(c, f.w, f.h, bg);
   const k = o.scale, pad = f.w < 700 ? 28 : 40, F = FONTS[o.font][1], ink = white ? '#15191e' : '#ffffff', mut = white ? '#5c6670' : '#a9b6c3', halo = white ? 'rgba(255,255,255,.85)' : 'rgba(3,7,12,.8)', T = { f: F, halo }; let y = pad + (f.h > f.w ? 34 : 0); if (o.title) y += block(c, o.title, pad, y, f.w - pad * 2, 38 * k, { ...T, w: 600, c: ink, h: 1.14, max: 3 }) + 4; if (o.sub) y += block(c, o.sub, pad, y, Math.min(620 * k, f.w - pad * 2), 19 * k, { ...T, c: mut, max: 4 });

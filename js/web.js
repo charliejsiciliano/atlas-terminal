@@ -13,7 +13,7 @@ async function build() {
 }
 const showing = () => web.on && !S.mode && !document.body.classList.contains('open');
 export function syncWeb() { // hidden while a panel is open, back when it closes
-  const v = showing(); for (const k of ['trade', 'co']) { const l = G.lines.get('web' + k); if (l) l.show = v && web[k] && (!web.time || today()); } const h = G.lines.get('webhist'); if (h) h.show = v && web.time && !today(); const tb = $('#tbar'); if (tb) { tb.hidden = !(v && web.time); if (tb.hidden) pause(); } if (!v) hotOff(); G.lights = S.mode ? .38 : v ? .42 : 1; G.dirty = true;
+  const v = showing(); for (const k of ['trade', 'co']) { const l = G.lines.get('web' + k); if (l) l.show = v && web[k] && (!web.time || today()); } const h = G.lines.get('webhist'); if (h) h.show = v && web.time && !today(); const tb = $('#tbar'); if (tb) { tb.hidden = !(v && web.time); if (tb.hidden) pause(); } if (!v) hotOff(); G.lights = S.mode || (S.sel && !S.st && document.body.classList.contains('open')) ? .38 : v ? .42 : 1; G.dirty = true;
 }
 function hotOff() { W.hot = 0; G.removeLines('wh1'); G.removeLines('wh2'); }
 export function webBox() { // first rows of Settings
