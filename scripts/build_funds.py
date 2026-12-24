@@ -14,7 +14,7 @@ def save(p, o): p.parent.mkdir(parents=True, exist_ok=True); p.write_bytes(gzip.
 
 def facts(d):
     base = d['url'].rsplit('/', 1)[0] + '/'; p = ROOT / f'cache/facts/{d["t"]}.json.gz'
-    if p.exists() and json.loads(gzip.decompress(p.read_bytes())).get('v') == 2: return 'kept'
+    if p.exists() and (o := json.loads(gzip.decompress(p.read_bytes()))).get('v') == 2 and o['url'] == d['url']: return 'kept'
     names = [x['name'] for x in js(get(base + 'index.json', True))['directory']['item']]
     inst = [n for n in names if n.endswith('_htm.xml')] or [n for n in names if re.match(r'[\w\-]+-\d{8}\.xml$', n)]; lab = [n for n in names if n.endswith('_lab.xml')]
     if not inst: return 'no data file'
