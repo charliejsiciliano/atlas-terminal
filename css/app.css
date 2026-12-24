@@ -116,5 +116,6 @@ button.gs{width:100%}button.gs:hover{background:var(--hover);box-shadow:-10px 0 
 @media(max-width:1000px){#me{bottom:calc(74px + env(safe-area-inset-bottom));left:12px}#mec{width:40px;padding:0 5px}#mec span{display:none}}@media(max-width:760px){#mep{position:fixed;left:12px;right:12px;width:auto;bottom:calc(124px + env(safe-area-inset-bottom))}}
 /* phones: the four sections get their own row, so none has to hide */
 @media(max-width:560px){header{flex-wrap:wrap}h1,h1:first-child{flex:1 0 calc(100% - 90px);font-size:18px}.top.gear{order:1;width:36px}.top:not(.gear){order:2;flex:1 0 21%;padding:0 2px;font-size:15px;text-align:center;justify-content:center}#legend{top:94px}}
-@media(min-width:761px) and (max-width:1020px){.open header{flex-wrap:wrap}.open h1{margin:0;flex:none}.open #find{flex:1 1 calc(100% - 190px);width:auto}.open .top.gear{order:1}.open .top:not(.gear){order:2;flex:1 0 21%;padding:0 2px;text-align:center}.open #legend{top:106px}}
+@media(min-width:761px) and (max-width:1090px){.open header{flex-wrap:wrap}.open h1{margin:0;flex:none}.open #find{flex:1 1 calc(100% - 190px);width:auto}.open .top.gear{order:1}.open .top:not(.gear){order:2;flex:1 0 21%;padding:0 2px;text-align:center}.open #legend{top:106px}}
 @media(max-width:1100px){body:has(#tray:not([hidden])) #me,body:has(#tbar:not([hidden])) #me,.open #me{display:none}}
+h1{white-space:nowrap}
