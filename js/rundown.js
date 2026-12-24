@@ -3,7 +3,7 @@ import { $, esc, DB } from './data.js';
 import { G, S, closePanel, glow, setMaps } from './app.js';
 import { live } from './live.js';
 import { A } from './account.js';
-import { gate, modal } from './plus.js';
+import { film, gate, modal } from './plus.js';
 import { headline, top, yours } from './brief.js';
 import { exposed } from './folio.js';
 import { KIND } from './events.js';
@@ -19,7 +19,7 @@ export function undress() { S.mode = 'events'; closePanel(); if (kept?.length) s
 async function run(get, mine) {
   const b = $('#today'); b?.classList.add('busy'); let L; try { L = await get(); } catch { modal(`<h2>The news did not load</h2><p>${live ? 'It comes straight from Wikipedia. Check your connection and try again in a minute.' : 'It runs on the published site.'}</p><div class="acts"><button class="btn go" data-mx>OK</button></div>`); return; } finally { b?.classList.remove('busy'); }
   if (!L.length) return modal(`<h2>Nothing to report</h2><p>${mine ? 'No big stories in the last three days from the countries your holdings depend on.' : 'No stories yet today.'}</p><div class="acts"><button class="btn go" data-mx>OK</button></div>`); if (stage() && !['live', 'tour'].includes(stage().kind)) return; dress(L); let over = false;
-  play({ kind: 'rundown', auto: true, title: `${mine ? 'Your rundown' : 'Today'}<span>${today()}</span>`, stops: stops(L, mine), L, mine, end: undress, press: k => { if (k === 'again') { stop(true); run(get, mine); } else if (k === 'mine') { stop(); myRundown(); } else if (k === 'film') { stop(); import('./film.js').then(m => m.filmRundown(L, mine)); } },
+  play({ kind: 'rundown', auto: true, title: `${mine ? 'Your rundown' : 'Today'}<span>${today()}</span>`, stops: stops(L, mine), L, mine, end: undress, press: k => { if (k === 'again') { stop(true); run(get, mine); } else if (k === 'mine') { stop(); myRundown(); } else if (k === 'film') { stop(); film().then(m => m.filmRundown(L, mine)); } },
     done: () => { if (over) return stop(); over = true; const T = stage(), cap = $('#stage .cap'); T.auto = false; cap.classList.remove('in'); G.flyTo(G.lon, 18, G.homeAlt(), 1800); cap.innerHTML = `<h2>${mine ? 'That is your portfolio today' : 'That is the world today'}</h2><div class="acts">${mine ? '' : '<button class="btn go" data-s="mine">See yours</button>'}<button class="btn" data-s="again">Play again</button><button class="btn" data-s="film">Save video</button><button class="btn" data-s="out">Done</button></div>`; requestAnimationFrame(() => cap.classList.add('in')); } });
 }
 export const rundown = () => run(() => top(5));

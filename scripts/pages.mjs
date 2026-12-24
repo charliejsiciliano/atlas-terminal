@@ -65,6 +65,6 @@ wr(join(out, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${URL0}sitemap.xm
 wr(process.argv[3] || 'cards.json', JSON.stringify(cards));
 
 // what a phone keeps so the site opens without a connection
-const q = '?v=' + V, core = ['404.html', 'css/app.css' + q, ...readdirSync('js').map(f => `js/${f}${q}`), ...['data/countries.json', 'data/indicators.json', 'data/latest.json', 'data/x/groups.json', 'geo/countries.json', 'data/x/companies.json', 'data/x/partners.json', 'data/x/links.json', 'data/x/cities.json'].filter(existsSync).map(f => f + q), 'tex/ids.bin', 'tex/day2k.jpg', 'tex/night4k.jpg', 'tex/glow.jpg', ...readdirSync('fonts').map(f => 'fonts/' + f)];
+const q = '?v=' + V, core = ['404.html', `v/${V}/css/app.css`, ...readdirSync('js').map(f => `v/${V}/js/${f}`), ...['data/countries.json', 'data/indicators.json', 'data/latest.json', 'data/x/groups.json', 'geo/countries.json', 'data/x/companies.json', 'data/x/partners.json', 'data/x/links.json', 'data/x/cities.json'].filter(existsSync).map(f => f + q), 'tex/ids.bin', 'tex/day2k.jpg', 'tex/night4k.jpg', 'tex/glow.jpg', ...readdirSync('fonts').map(f => 'fonts/' + f)];
 wr(join(out, 'sw.js'), rd('sw.js', 'utf8').replace("V = 'dev', CORE = []", () => `V = ${JSON.stringify(V)}, CORE = ${JSON.stringify(core)}`));
 console.log(`${urls.length} pages, ${cards.length} preview pictures to draw`);

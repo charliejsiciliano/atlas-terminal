@@ -8,7 +8,7 @@ const put = (name, req, res) => { if (res.ok && res.status === 200) { const copy
 self.addEventListener('fetch', e => {
   const r = e.request, u = r.url; if (r.method !== 'GET' || !u.startsWith(root) || u.startsWith(root + 'api/') || r.headers.has('range')) return;
   if (r.mode === 'navigate') { e.respondWith(fetch(r).catch(async () => (await caches.match(root + '404.html')) || Response.error())); return; }
-  if (u.includes('?v=' + V)) { e.respondWith(caches.match(r).then(h => h || fetch(r).then(x => put(NOW, r, x)))); return; }
+  if (u.includes('?v=' + V) || u.startsWith(root + 'v/' + V + '/')) { e.respondWith(caches.match(r).then(h => h || fetch(r).then(x => put(NOW, r, x)))); return; }
   if (/\/(fonts|snd|icons)\/|\/tex\/[a-z0-9]+\.jpg/.test(u)) { e.respondWith(caches.match(r).then(h => h || fetch(r).then(x => put(KEEP, r, x)))); return; }
   e.respondWith(fetch(r).then(x => /\/share\//.test(u) ? x : put(NOW, r, x)).catch(async () => (await caches.match(r, { ignoreSearch: true })) || Response.error()));
 });

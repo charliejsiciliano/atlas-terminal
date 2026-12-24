@@ -68,6 +68,7 @@ For learning, not investment advice.
 
 ## Pages, previews and hosting
 `bash scripts/build_site.sh` builds the finished site into `_site`: a real page for every country, map and company (`scripts/pages.mjs`), the preview pictures people see when a link is shared (`scripts/cards.py`), a sitemap, and the offline copy phones keep (`sw.js`).
+Code is published under `v/<release>/`, so two releases can never mix. Do not give that folder a long cache time in `_headers`: Cloudflare puts the same header on a missing file, and a browser that asks too early would remember the miss for a year. `sw.js` keeps the files instead.
 Cloudflare runs that script and publishes the result on every push to `main` (settings in `wrangler.jsonc`). The site's address lives in `site.json`. The old GitHub Pages address only forwards people to the same page on the new site (`scripts/forward.mjs`).
 
 ## Accounts

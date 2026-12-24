@@ -14,6 +14,8 @@ export function modal(html, click, cls = '') {
 export const shut = () => { const el = $('#modal'); if (!el || el.hidden) return; el.hidden = true; el.innerHTML = ''; back?.focus?.({ preventScroll: true }); if (/^#plus/.test(location.hash)) history.replaceState(null, '', location.pathname); };
 addEventListener('keydown', e => { const el = $('#modal'); if (e.key === 'Escape' && el && !el.hidden) { e.stopImmediatePropagation(); shut(); } }, true);
 
+const later = p => p.catch(e => { modal('<h2>There is a newer version</h2><p>Refresh to keep going. Saved portfolios and tours are not affected.</p><div class="acts"><button class="btn go" data-r>Refresh</button></div>', b => { if ('r' in b.dataset) location.reload(); }); throw e; });
+export const studio = () => later(import('./studio.js')), film = () => later(import('./film.js'));
 export function plusPage(why = '') {
   const day = t => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), sale = A.sell, mine = A.in && A.plus;
   const foot = mine ? (sale && A.until ? `<p>${A.ending ? `You have Plus until ${day(A.until - 3 * 864e5)}. It will not renew.` : `You have Plus. It renews on ${day(A.until - 3 * 864e5)}.`}</p><div class="acts"><button class="btn" data-p="${A.ending ? 'on' : 'off'}">${A.ending ? 'Keep it going' : 'Stop renewing'}</button></div>` : '<p><b>You have Plus.</b> It is free while Atlas Terminal is new. We will tell you here before that changes.</p>')

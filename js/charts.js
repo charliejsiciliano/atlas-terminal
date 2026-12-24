@@ -1,5 +1,6 @@
 // Small SVG charts: line, bars, columns, scatter. Each has hover and an Export button (js/studio.js).
 import { esc, fmt } from './data.js';
+import { studio } from './plus.js';
 export const PAL = ['#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef', '#eb6263'];
 const INK = '#e8edf2', MUT = '#93a0ae', GRID = 'rgba(160,185,210,.13)', FONT = 'Barlow, sans-serif';
 export function ticks(a, b, n = 5) { if (a === b) { a -= 1; b += 1; } const s = (b - a) / n, m = 10 ** Math.floor(Math.log10(s)), k = [1, 2, 2.5, 5, 10].find(x => x * m >= s) * m, o = []; for (let v = Math.ceil(a / k - 1e-9) * k; v <= b + k * 1e-6; v += k) o.push(Math.abs(v) < k * 1e-9 ? 0 : v); return o; }
@@ -12,7 +13,7 @@ function mount(el, draw, name, rows, spec) { // spec: the same chart as data, fo
   el.classList.add('chart'); el.innerHTML = '<div class="plot"></div>' + (name ? '<div class="dl"><button data-out>Export</button></div>' : '');
   const box = el.firstChild, go = () => { if (box.clientWidth > 40) draw(box, box.clientWidth, box.clientHeight || 200); };
   el._ro?.disconnect(); const ro = el._ro = new ResizeObserver(go); ro.observe(box); go();
-  el._spec = name && spec ? { ...spec, name, rows } : null; if (name) el.querySelector('.dl').onclick = e => { if (e.target.closest('[data-out]')) import('./studio.js').then(m => m.openStudio(el._spec)); };
+  el._spec = name && spec ? { ...spec, name, rows } : null; if (name) el.querySelector('.dl').onclick = e => { if (e.target.closest('[data-out]')) studio().then(m => m.openStudio(el._spec)); };
 }
 const T = (x, y, t, o = '') => `<text x="${x}" y="${y}" fill="${MUT}" font-family="${FONT}" font-size="12" ${o}>${esc(t)}</text>`;
 

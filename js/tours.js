@@ -3,7 +3,7 @@ import { $, DB, esc } from './data.js';
 import { G, S, meta, setTab, toggle } from './app.js';
 import { here, showAt, sync } from './route.js';
 import { A, onAccount, signIn, tourDel, tourPut, toursGet } from './account.js';
-import { FREE, PLUS, gate, marked, modal, plusPage, setMark, shut } from './plus.js';
+import { FREE, PLUS, film, gate, marked, modal, plusPage, setMark, shut, studio } from './plus.js';
 import { compareNow, compareSet } from './compare.js';
 import { companyTab } from './stocks.js';
 import { folio } from './folio.js';
@@ -49,7 +49,7 @@ export function menu(on = $('#pop').hidden) {
 }
 export function menuClick(b) {
   const k = b.dataset.pv, t = T.list.find(x => x.id === b.dataset.id); if (k === 'mark') { if (!A.in || !A.plus) return menu(false), plusPage('Plus takes our name off presentations and videos.'); setMark(!marked()); return menu(true); } menu(false);
-  if (k === 'now') presentNow(); else if (k === 'play') present(t); else if (k === 'edit') edit(t.id); else if (k === 'new') fresh(); else if (k === 'pic') import('./studio.js').then(m => m.openPicture()); else if (k === 'film') import('./film.js').then(m => m.filmBox(T.list.filter(x => x.s.length)));
+  if (k === 'now') presentNow(); else if (k === 'play') present(t); else if (k === 'edit') edit(t.id); else if (k === 'new') fresh(); else if (k === 'pic') studio().then(m => m.openPicture()); else if (k === 'film') film().then(m => m.filmBox(T.list.filter(x => x.s.length)));
 }
 export const tours = () => T.list, forFilm = t => t.s.map(seen);
 
