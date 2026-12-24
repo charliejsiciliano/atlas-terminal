@@ -10,6 +10,7 @@ import { web, syncWeb, webBox, toggleWeb, webKey, webHover, startTime, endTime, 
 import { say, whoosh, volume, setVolume, PACKS, packOn, setPack, HUMS, humOn, setHum, humVolume, setHumVolume } from './sound.js';
 import { openStocks, openCompany, searchCompanies } from './stocks.js';
 import { openFolio, addToFolio } from './folio.js';
+import { startProfile } from './profile.js';
 import { startRoutes, sync, share, shareButton } from './route.js';
 import { fold, also, score, near as close } from './names.js';
 
@@ -286,7 +287,7 @@ function wire() {
     if ('share' in d) share(t); else if (d.go) { settings(false); go(d.go); } else if ('close' in d) closePanel(); else if (d.hide) { cat = null; drawTray(); $('#dock').hidden = true; $('#show').hidden = false; $('#legend').hidden = true; $('#hint').hidden = true; } else if (t.id === 'show') { $('#dock').hidden = false; $('#show').hidden = true; $('#legend').hidden = false; }
     else if (t.id === 'sb') finding(true); else if (t.id === 'fx') finding(false); else if (t.id === 'gear') { S.snd = false; settings($('#set').hidden); } else if (d.look) { look(d.look === 't'); settings(true); } else if (d.vw) { toggle(d.vw); settings(true); } else if ('snd' in d) { S.snd = !S.snd; settings(true); } else if (d.pack) { setPack(d.pack); settings(true); } else if (d.hum) { setHum(d.hum); settings(true); } else if ('web' in d || (d.wk && !web.on)) { if (d.wk) { web.trade = d.wk === 'trade'; web.co = !web.trade; } else if (!web.on && !web.trade && !web.co) web.trade = web.co = true; if (!web.on) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); } toggleWeb().then(() => $('#set').hidden || settings(true)); settings(!web.on || innerWidth > 760); } else if ('time' in d) { closePanel(); $('#sheet').hidden = true; cat = null; drawTray(); settings(false); startTime(); } else if ('tplay' in d) playPause(); else if ('tend' in d) { endTime(); syncWeb(); } else if (d.wk) { webKey(d.wk); if (!web.trade && !web.co) toggleWeb(); settings(true); } else if (d.co) openCompany(d.co); else if (d.pf) addToFolio(d.pf); else if (d.h) goHit(+d.h); else if (d.t) toggle(d.t); else if (d.i) { const r = t.getBoundingClientRect(), m = meta(d.i); showTip(`<b>${esc(m.name)}</b>${esc(m.desc)}${m.src ? `<br><small>Source: ${esc(m.src)}</small>` : ''}`, r.right, r.top + 10); setTimeout(() => document.addEventListener('pointerdown', hideTip, { once: true }), 50); }
     else if (d.yp) playYears(d.yp); else if (d.rm) toggle(d.rm, false); else if (d.fr) front(d.fr); else if (d.tab) { S.tab = d.tab; G.removeLines('trx'); G.removeLines('trm'); drawCountry(); } else if (d.ex) expand(t); else if (d.map) toggle(d.map, true).then(() => front(d.map)); else if (d.cmp) { openCompare(d.cmp); } else if (d.cmpall) { S.cmp = d.cmpall.split(','); openCompare(); } 
-    else if (t.parentNode.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
+    else if (t.parentNode?.id === 'dock' && d.c) { cat = cat === d.c ? null : d.c; $('#hint').style.opacity = 0; drawTray(); if (cat) $('#tray').scrollTop = 0; } else if (d.c && DB.by[d.c] && t.closest('#panel')) openCountry(d.c);
   });
   $('#legend').addEventListener('input', async e => { const id = e.target.dataset.y; if (!id) return; stopYears(); const a = S.act.find(x => x.id === id), m = meta(id); a.year = +e.target.value === m.y1 ? null : +e.target.value; if (a.year) a.s = await series(id); showYear(a); });
   $('#set').addEventListener('input', e => { const h = e.target.id === 'hvol'; if (!h && e.target.id !== 'vol') return; const v = +e.target.value; e.target.style.setProperty('--f', v + '%'); e.target.nextElementSibling.textContent = v ? v + '%' : 'Off'; e.target.closest('.sp').classList.toggle('dim', !v); (h ? setHumVolume : setVolume)(v); $('.fold small').textContent = sndState(); });
@@ -296,7 +297,7 @@ function wire() {
   addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); finding(true); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) { $('#sheet').hidden = true; sync(); } else if (cat) { cat = null; drawTray(); } else closePanel(); } });
   addEventListener('resize', offset);
   setInterval(() => { G.setSun(); if (S.view.autospin && !G.spin && !S.sel && !S.mode && !cat && $('#sheet').hidden && G.alt > 1.8 && performance.now() - G.lastTouch > 45000) G.spin = true; }, 15000);
-  startRoutes();
+  startRoutes(); startProfile();
 }
 function look(term) { S.term = term; document.body.classList.toggle('terminal', term); G.theme = term ? 1 : 0; try { localStorage.setItem('atlas-look', term ? 't' : 'r'); } catch { } if (S.sel) { const f = S.st || DB.shapes[S.sel]; if (f && G.lines.has('sel')) outlineSel(f); } G.dirty = true; }
 

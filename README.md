@@ -67,4 +67,4 @@ Cloudflare runs that script and publishes the result on every push to `main` (se
 
 ## Accounts
 
-Optional Google sign-in keeps a portfolio in step across devices. `worker/index.js` answers only `/api/*` on Cloudflare; every other address is a plain file. The D1 database `atlas-accounts` holds a Google ID number and the holdings, nothing else. The client ID in `wrangler.jsonc` is public by design; leave it empty to switch accounts off. Google settings: console.cloud.google.com, project Atlas Terminal.
+Optional Google sign-in keeps a portfolio in step across devices. `worker/index.js` answers only `/api/*` on Cloudflare; every other address is a plain file. The D1 database `atlas-accounts` holds a Google ID number, a first name and the holdings, nothing else. The client ID in `wrangler.jsonc` is public by design; leave it empty to switch accounts off. Google settings: console.cloud.google.com, project Atlas Terminal.
