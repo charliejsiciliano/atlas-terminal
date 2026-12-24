@@ -372,7 +372,7 @@ def main():
             sub = industry(m['sic'])[1]; other[k] = (r, e, o, oe, energy(add(dict(r), e), norm(add(dict(o), oe)), sub), eweight(sub))
         return other[k]
     TAX = {'KY': 'CHN', 'BM': 'HKG', 'VG': 'CHN', 'JE': 'GBR', 'GG': 'GBR', 'LU': 'LUX', 'CW': 'USA', 'MH': 'GRC', 'PA': 'USA', 'LR': 'USA', 'AN': 'USA', 'XX': None}
-    def abroad(m): c = m['c'] or m['inc']; return TAX[c] if c in TAX else ISO2.get(c)
+    def abroad(m): c = m['c'] or m['inc'] or ('CN' if 'XUNLEI' in m['n'].upper() else ''); return TAX[c] if c in TAX else ISO2.get(c)
     def country(h):
         c, i = h[3], h[1][:2]
         if c == 'HK' and i in ('KY', 'CN', 'BM'): c = 'CN'
@@ -416,9 +416,9 @@ def main():
     # 6. other stocks listed in the US, biggest first
     more, alias = {}, {'GOOG': 'GOOGL', 'BRK.A': 'BRK.B', 'FOX': 'FOXA', 'NWS': 'NWSA', 'BF.A': 'BF.B'}; nice = {key(h[0]): h[0] for f_ in ('VEU', 'VT', 'VTI', 'VXUS') for h in FU.get(f_, {}).get('h', []) if not h[0].isupper()}
     if (ROOT / 'cache/tickers.json.gz').exists():
-        for tk, ck, nm in [['TSM', 1046179, 'Taiwan Semiconductor (TSMC)']] + rd(ROOT / 'cache/tickers.json.gz'):
+        for tk, ck, nm in [['TSM', 1046179, 'Taiwan Semiconductor (TSMC)'], ['XNET', 1510593, 'Xunlei Limited']] + rd(ROOT / 'cache/tickers.json.gz'):
             tk = tk.replace('-', '.'); ck = str(ck)
-            if tk in CO or tk in FU or len(more) >= 1400: continue
+            if tk in CO or tk in FU or len(more) >= 1400 and tk != 'XNET': continue
             if ck in cik: alias[tk] = cik[ck]; continue
             if ck not in M or ck in seen or not M[ck]['sic'] or M[ck]['sic'] == '6221' or len(tk) > 5: continue
             seen.add(ck); m = M[ck]; far = m['form'][:2] in ('20', '40')
