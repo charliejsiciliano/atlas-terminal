@@ -2,7 +2,7 @@
 # Builds the finished site into _site. GitHub runs this now. Cloudflare can run the same line: bash scripts/build_site.sh
 set -euo pipefail; cd "$(dirname "$0")/.."
 export V="${V:-$(git rev-parse --short HEAD)}"
-rm -rf _site; mkdir _site; cp -r index.html manifest.webmanifest css js fonts geo tex data snd icons privacy terms _headers _site/; touch _site/.nojekyll
+rm -rf _site; mkdir _site; cp -r index.html manifest.webmanifest css js fonts geo tex data snd icons privacy terms pricing _headers _site/; touch _site/.nojekyll
 # Code goes in a folder named after the release. While a release is spreading, an older copy of the site cannot answer for a folder it does not have,
 # so a browser can never store old code under a new address or run two releases at once.
 ( cd _site

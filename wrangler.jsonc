@@ -10,8 +10,8 @@
   "vars": {
     "GOOGLE_CLIENT_ID": "332876246139-3mcsh4ntlutug073g5ivm4f7cg3t3qr2.apps.googleusercontent.com", // public by design. Empty turns accounts off
     "PLUS": "test", // "open": Plus is free for anyone signed in. "test": the same, but #plus-test shows the paid version. "paid": people pay. See Plus in README.md before switching
-    "STRIPE_MONTH": "price_1UqGsBEJLOXoqZSS6KmYISKv", // these two are from Stripe's sandbox. Going live needs the live ones
-    "STRIPE_YEAR": "price_1UqGsBEJLOXoqZSSJnKSjmyo",
+    "STRIPE_MONTH": "price_1UqKMYCq4QWevsHS6ZSVHkjg", // live prices, $5 a month and $40 a year
+    "STRIPE_YEAR": "price_1UqKMXCq4QWevsHSKRtJ7e7w",
     "STRIPE_MANAGED": "yes" // Stripe handles sales tax
   },
   "observability": { "enabled": false },
