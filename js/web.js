@@ -21,7 +21,7 @@ export function webBox() { // first rows of Settings
   return `<div class="wbox"><button class="sw2 ${web.on ? 'on' : ''}" data-web role="switch" aria-checked="${web.on}"><span>Show connections</span><i></i></button><div class="wks">${chip('trade', 'Trade', '#40a8ff', 'Each country\'s top 5 buyers and sellers')}${chip('co', 'Companies', '#ffa833', 'S&P 500 headquarters to their main foreign countries, suppliers and customers')}<button class="wk tgo ${web.time ? 'on' : ''}" data-time aria-label="${web.time ? 'Leave the time view' : 'Play trade links from 1850 to today'}" style="--c:#cfe3f7"><svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor"><path d="M7 4l13 8-13 8z"/></svg>1850</button></div></div>`;
 }
 export async function toggleWeb() {
-  web.on = !web.on; say(web.on ? 'web' : 'off'); $('#hint').style.opacity = 0;
+  web.on = !web.on; say(web.on ? 'web' : 'off'); 
   if (!web.on) { endTime(); for (const k of ['webtrade', 'webco']) G.removeLines(k); return syncWeb(); }
   try { await build(); } catch { web.on = false; W.trade = null; syncWeb(); return; } if (!web.on) return;
   const thin = () => innerWidth > 760 ? 1 : .6, near = () => Math.max(.12, Math.min(1, (G.alt - .15) / .9)), dim = c => () => [...c, (W.hot ? .09 : innerWidth > 760 ? .5 : .34) * near()]; G.addLines('webtrade', W.trade.map(x => x.s), { raw: 1, color: dim(COL.trade), width: thin, flow: 1, phase: 1, z: 6 }); G.addLines('webco', W.co.map(x => x.s), { raw: 1, color: dim(COL.co), width: thin, flow: 1, phase: 1, z: 7 }); syncWeb();

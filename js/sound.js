@@ -18,21 +18,21 @@ const swap = (x, u) => { const old = x.src; x.src = u; x.load(); if (old.startsW
 
 // ---- buttons: two players per sound, so quick clicks can overlap
 export const clips = Object.fromEntries(NAMES.map(n => [n, { i: 0, key: '', a: [mk(), mk()] }]));
-const ready = () => vol ? Promise.all(NAMES.map(async n => {
+const ready = () => vol && !document.hidden ? Promise.all(NAMES.map(async n => {
   const q = clips[n], file = BTN.includes(n) ? `${pack}/${n}` : n, key = file + vol; if (q.key === key) return; q.key = key;
-  try { const u = await Promise.all(q.a.map(() => clip(file, vol))); if (q.key === key) q.a.forEach((x, i) => swap(x, u[i])); } catch { if (q.key === key) q.key = ''; }
+  try { const u = await Promise.all(q.a.map(() => clip(file, vol))); if (q.key === key && !document.hidden) q.a.forEach((x, i) => swap(x, u[i])); } catch { if (q.key === key) q.key = ''; }
 })) : Promise.resolve();
 function play(k) { const q = clips[k], x = q.a[q.i ^= 1]; if (!x.src || !vol) return; try { x.currentTime = 0; } catch { } hush(x); }
 
 // ---- hum: two players, so a new loudness takes over at the same spot without a gap
 export const hums = [mk(), mk()]; hums.forEach(x => x.loop = true); let cur = 0, hkey = '', spot = 0;
-let busy = false;
+let busy = false, rest = 0;
 async function humming() {
   if (!hv || !used || document.hidden) { hums.forEach(x => x.pause()); if (!hv) hkey = ''; return; }
   if (busy) return; const key = `hum/${kind}|${hv}`; if (key === hkey) { if (hums[cur].paused) hush(hums[cur]); return; }
-  const same = hkey.split('|')[0] === `hum/${kind}`; busy = true; // one switch at a time, the newest setting is picked up at the end
+  const same = hkey.split('|')[0] === `hum/${kind}`, was = rest; rest = 0; busy = true; // one switch at a time, the newest setting is picked up at the end
   try {
-    const u = await clip(`hum/${kind}`, hv), old = hums[cur], x = hums[cur ^= 1]; spot = same ? old.currentTime : 0; hkey = key; x.pause();
+    const u = await clip(`hum/${kind}`, hv), old = hums[cur], x = hums[cur ^= 1]; if (document.hidden) { busy = false; return; } spot = same ? old.currentTime : was; hkey = key; x.pause();
     x.onloadedmetadata = () => { if (spot) try { x.currentTime = spot; } catch { } }; swap(x, u); await Promise.race([hush(x), new Promise(r => setTimeout(r, 1500))]); old.pause();
   } catch { busy = false; return; }
   busy = false; if (!hv || document.hidden || `hum/${kind}|${hv}` !== hkey) humming();
@@ -55,5 +55,9 @@ export function setVolume(v, done) {
 export function setPack(p) { pack = p; keep('atlas-pack', p); if (!vol) return setVolume(DV, true); ready().then(() => play('open')); }
 export function setHumVolume(v) { hv = pct(v); keep('atlas-humvol', hv); clearTimeout(ht); if (!hv) humming(); else ht = setTimeout(humming, 90); }
 export function setHum(k) { kind = k; keep('atlas-hum', k); if (!hv) return setHumVolume(DH); humming(); }
-document.addEventListener('visibilitychange', humming);
+// A phone keeps a player on its lock screen for any page that still holds a sound, even a paused one. So when the page goes out of sight every sound is let go, and loaded again on return.
+const drop = x => { x.pause(); const u = x.src; if (!u) return; x.removeAttribute('src'); x.load(); if (u.startsWith('blob:')) URL.revokeObjectURL(u); };
+function letGo() { rest = hums[cur].currentTime || rest; for (const q of Object.values(clips)) { q.a.forEach(drop); q.key = ''; } hums.forEach(drop); hkey = ''; try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch { } }
+const shown = () => { if (document.hidden) return letGo(); seen.clear(); if (used) { ready(); humming(); } };
+document.addEventListener('visibilitychange', shown); addEventListener('pagehide', letGo); addEventListener('pageshow', e => e.persisted && shown());
 setTimeout(() => { ready(); if (hv) clip(`hum/${kind}`, hv).then(URL.revokeObjectURL, () => { }); }, 2500); // fetched early so the first click already makes a sound
