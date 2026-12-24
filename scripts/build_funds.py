@@ -55,8 +55,9 @@ def market(n=5):
             k = 'r' if r['tag'] in GEO_TAGS and r['qtrs'] == '4' else 'a' if r['tag'] in AST_TAGS and r['qtrs'] == '0' else None
             if not k or not r['value']: continue
             g = dict(x.split('=', 1) for x in r['segments'].strip(';').split(';') if '=' in x)
-            if set(g) - {'Geographical', 'ConsolidationItems'} or 'Operating' not in g.get('ConsolidationItems', 'Operating'): continue
-            rows[r['adsh']].append([k, r['tag'], g.get('Geographical', ''), float(r['value']), r['uom']])
+            place = next((k for k in g if k.startswith('Geograph')), None) or (('Segments' if 'Segments' in g else None) if s['form'][:2] in ('20', '40') else None)
+            if set(g) - {place, 'ConsolidationItems'} or 'Operating' not in g.get('ConsolidationItems', 'Operating'): continue
+            rows[r['adsh']].append([k, r['tag'], g.get(place, ''), float(r['value']), r['uom']] + (['s'] if place == 'Segments' else []))
         for a, s in sub.items():
             if a in rows and (s['cik'] not in out or s['period'] > out[s['cik']]['end']): out[s['cik']] = {'n': s['name'], 'c': s['countryba'], 'inc': s['countryinc'], 'sic': s['sic'], 'form': s['form'], 'end': s['period'], 'rows': rows[a]}
         log('market', q, len(sub), 'yearly reports,', len(out), 'companies so far')
