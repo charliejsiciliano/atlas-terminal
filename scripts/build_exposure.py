@@ -150,6 +150,41 @@ def merge(o):
     return o + out
 def best(o): o = [(score(p) * min(1, c), p, w) for (p, c), w in merge(o) if p]; return max(o, key=lambda z: z[0])[1:] if o else (None, None)
 
+
+# ------------------------------------------------------------- weights for spreading "Europe" or "international" over countries
+TT = {i: 1.0 for i in ISOS}; EXPO = .8; SUBW = 6.0
+def weight(i, subs, n): return GDP.get(i, 1e8) ** EXPO * TT[i] * OFF.get(i, 1) * (1 + SUBW * min(1, 8 * subs.get(i, 0) / n if n else 0) * (.15 if i in HAVEN else 1))
+def spread(isos, subs, home='USA', skip=()):
+    n = sum(v for i, v in subs.items() if i != home) or 0; w = {i: weight(i, subs, n) * (3 if i == home else 1) for i in (isos or ISOS) if i not in skip}
+    return norm(w)
+def sales(p, subs, home='USA'):
+    """Splits a table into what was reported by country, and what had to be spread."""
+    rep, est = {}, {}; named = {i[0] for k, i, _ in p if k == 'c'}; t = sum(v for *_, v in p); q = collections.Counter()
+    for k, i, v in p:
+        v /= t; q[k] += v
+        if k == 'c': add(rep, {i[0]: v})
+        elif k == 'r': left = [x for x in i if x not in named]; add(est, spread(left or i, subs, home), v)
+        elif k == 'f': add(est, spread(None, subs, home, named | {home}), v)
+        else: add(est, spread(None, subs, home), v)
+    return rep, est, q
+def learn(P):
+    """How much bigger or smaller a country is in company sales than its economy alone suggests, from companies that name it."""
+    r = collections.defaultdict(list)
+    for p, subs in P:
+        one = {i[0]: v for k, i, v in p if k == 'c' and i[0] != 'USA' and v > .002}
+        if len(one) < 2: continue
+        n = sum(v for i, v in subs.items() if i != 'USA'); lw = {i: math.log(v) - math.log(weight(i, subs, n) / TT[i]) for i, v in one.items()}; m = st.mean(lw.values()); [r[i].append((x - m)) for i, x in lw.items()]
+    for i, x in r.items(): TT[i] = math.exp(max(-1.2, min(1.2, st.median(x) * len(x) / (len(x) + 6))))
+def tv(a, b): return sum(abs(a.get(i, 0) - b.get(i, 0)) for i in set(a) | set(b)) / 2
+
+# ------------------------------------------------------------- what a company with no split probably looks like
+def feats(d, ast):
+    s = {i: v for i, v in (d.get('subs') or {}).items()}; n = sum(s.values()); fs = sum(v for i, v in s.items() if i != 'USA' and i not in HAVEN) / n if n > 4 else None
+    si = collections.Counter([p[2] for p in d.get('places') or []] + ['USA'] * len(d.get('fac') or []) + [w[4] if len(w) > 4 else near(w[2], w[3]) for w in d.get('wd') or []]); m = sum(si.values()); return fs, (1 - si['USA'] / m if m > 3 else None), (1 - ast.get('USA', 0) if ast else None), si
+def near(lo, la):  # which country a point is in, close enough for counting sites
+    v = min(ISOS, key=lambda i: ((LAB[i][0] - lo) * math.cos(math.radians(la))) ** 2 + (LAB[i][1] - la) ** 2 - (GDP.get(i, 0) / 1e13) * 400 * (1 if i != 'USA' or lo < -66 else 0)); return v
+
+DOMESTIC = re.compile(r'(?i)utilit|homebuild|managed health|health care facilit|regional bank|water|rail |multi-family|single-family|self-storage|retail reit|office reit|health care reit|hotel|casualty|consumer finance|environmental|gas storage|oil & gas (storage|refin|explor)|food retail|automotive retail|other specialty|construction materials|wireless|integrated telecom|cable')
 if __name__ == '__main__' and TEST:
     n = 0; miss = []
     for t, d in CO.items():
