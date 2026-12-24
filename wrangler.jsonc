@@ -9,7 +9,8 @@
   "d1_databases": [{ "binding": "DB", "database_name": "atlas-accounts", "database_id": "5de12a3b-a4b0-4949-9d21-a0a93d04da43" }],
   "vars": {
     "GOOGLE_CLIENT_ID": "332876246139-3mcsh4ntlutug073g5ivm4f7cg3t3qr2.apps.googleusercontent.com", // public by design. Empty turns accounts off
-    "PLUS": "test", // "open": Plus is free for anyone signed in. "test": the same, but #plus-test shows the paid version. "paid": people pay. See Plus in README.md before switching
+    "PLUS": "paid", // "paid": people pay. "open": Plus is free for anyone signed in. See Plus in README.md
+    "PLUS_SINCE": "2026-12-24T23:30:00Z", // accounts made before this keep Plus free for 30 days
     "STRIPE_MONTH": "price_1UqKMYCq4QWevsHS6ZSVHkjg", // live prices, $5 a month and $40 a year
     "STRIPE_YEAR": "price_1UqKMXCq4QWevsHSKRtJ7e7w",
     "STRIPE_MANAGED": "yes" // Stripe handles sales tax

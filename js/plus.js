@@ -1,9 +1,9 @@
 // Atlas Plus: what it includes, who has it, and the box that explains it. Limits are checked again on the server.
 import { $, esc } from './data.js';
-import { A, buy, check, renew, signIn } from './account.js';
+import { A, buy, check, paid, renew, signIn } from './account.js';
 export const PRICE = { month: 5, year: 40 }, FREE = { books: 1, tours: 3 }, PLUS = { books: 10, tours: 50, looks: 40 };
 const LIST = [['Export anything', 'Chart and map pictures, tour videos and spreadsheets, in your colors and sizes. Save setups to reopen on any device'], ['Portfolio alerts', 'Know when something happens in a country your money depends on'], ['Your own daily rundown', 'The globe tour, only for places you are exposed to'], ['50 saved tours', 'Free accounts keep 3'], ['10 portfolios', 'Free accounts keep 1'], ['No watermark', 'When you present or export']];
-let every = 'year', back = null;
+let every = 'year', back = null; const receipt = new URLSearchParams(location.search).get('paid'); // read before the address is tidied
 
 // ---- one box for every question the site asks
 export function modal(html, click, cls = '') {
@@ -26,7 +26,7 @@ export function plusPage(why = '') {
   });
 }
 export async function thanks() { // back from paying. Stripe tells the server, which can take a few seconds
-  modal('<h2>Thank you</h2><p>Turning on Plus.</p>'); for (let i = 0; i < 8 && !A.until; i++) { await check(true); if (!A.until) await new Promise(r => setTimeout(r, 1500)); } if (A.until) plusPage(); else modal('<h2>Thank you</h2><p>Your payment went through. Plus turns on within a few minutes. If it does not, write to <a href="mailto:hello@atlasterminalapp.com">hello@atlasterminalapp.com</a>.</p>');
+  modal('<h2>Thank you</h2><p>Turning on Plus.</p>'); if (receipt) await paid(receipt).catch(() => { }); for (let i = 0; i < 8 && !A.until; i++) { await check(true); if (!A.until) await new Promise(r => setTimeout(r, 1500)); } if (A.until) plusPage(); else modal('<h2>Thank you</h2><p>Your payment went through. Plus turns on within a few minutes. If it does not, write to <a href="mailto:hello@atlasterminalapp.com">hello@atlasterminalapp.com</a>.</p>');
 }
 export async function gate(why) { if (!A.known) await check(true); if (A.in && A.plus) return true; plusPage(why); return false; }
 // The site's name on presentations and videos. Plus can turn it off

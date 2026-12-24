@@ -19,7 +19,7 @@ export async function check(force) { // is someone signed in, and has the portfo
 const keepName = () => { try { A.in && A.name ? localStorage.setItem('atlas-name', A.name) : localStorage.removeItem('atlas-name'); } catch { } }; try { if (A.in) A.name = localStorage.getItem('atlas-name'); } catch { } // shown at once, then checked
 export async function rename(n) { const r = await call('name', 'PUT', { name: n }), s = await r.json(); if (!r.ok) throw 0; A.name = s.name; keepName(); tell(); }
 const want = async (p, m, b) => { const r = await call(p, m, b), o = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(o.error || r.status); e.status = r.status; throw e; } return o; };
-export const buy = async every => (await want('checkout', 'POST', { every })).url, renew = async on => { const o = await want('plan', 'POST', { stop: !on }); A.until = o.until; A.ending = o.ending; tell(); };
+export const buy = async every => (await want('checkout', 'POST', { every })).url, paid = id => want('paid', 'POST', { id }), renew = async on => { const o = await want('plan', 'POST', { stop: !on }); A.until = o.until; A.ending = o.ending; tell(); };
 export const toursGet = () => want('tours'), tourPut = (id, t) => want('tours/' + id, 'PUT', t), tourDel = id => want('tours/' + id, 'DELETE', {}), looksGet = () => want('looks'), lookPut = (id, o) => want('looks/' + id, 'PUT', o), lookDel = id => want('looks/' + id, 'DELETE', {});
 export function saveSoon() { if (!A.in || A.clash) return; clearTimeout(timer); timer = setTimeout(push, 1200); }
 async function push() {

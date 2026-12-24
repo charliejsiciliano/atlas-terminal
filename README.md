@@ -89,6 +89,6 @@ Saved export setups (My exports) are about 1 KB of text each, 40 at most per acc
 2. Add a webhook to `https://atlasterminalapp.com/api/stripe` for `checkout.session.completed` and `customer.subscription.created`, `.updated` and `.deleted`.
 3. In Cloudflare, add two secrets, `STRIPE_KEY` and `STRIPE_HOOK`. Never put them in this repository.
 4. In `wrangler.jsonc`, set `STRIPE_MONTH` and `STRIPE_YEAR` to the price IDs, `STRIPE_MANAGED` to `yes`, and `PLUS` to `test`. Pay with card 4242 4242 4242 4242.
-5. To go live, the live Stripe account already has the product, Managed Payments and the webhook (December 24, 2026). Replace both secrets with the live ones, set `STRIPE_MONTH` to `price_1UqKMYCq4QWevsHS6ZSVHkjg` and `STRIPE_YEAR` to `price_1UqKMXCq4QWevsHSKRtJ7e7w`, set `PLUS` to `paid` and `PLUS_SINCE` to that date (accounts made before it keep Plus free for 30 days), and update the Plus parts of the privacy and terms pages.
+5. Live since December 24, 2026, with the live keys and prices. To go back to free, set `PLUS` to `open`. When someone returns from paying, the site also asks Stripe directly (`/api/paid`), so a lost webhook message cannot cost them Plus.
 
 Until all of those are there, nothing can be bought.
