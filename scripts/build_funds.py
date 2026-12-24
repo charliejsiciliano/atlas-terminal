@@ -39,6 +39,28 @@ def facts(d):
     used = {m.split(':')[-1] for r in rows for m in r[1].values()}
     save(p, {'url': d['url'], 'end': end, 'rows': rows, 'labels': {k: labels[k] for k in used if k in labels}}); return len(rows)
 
+GEO_TAGS = {t: n for n, t in enumerate(B.REV + ['Revenue', 'RevenueFromContractsWithCustomers', 'RevenueFromSaleOfGoods', 'RevenueFromInterest', 'InterestAndDividendIncomeOperating'])}
+AST_TAGS = set(B.AST) | {'NoncurrentAssetsOtherThanFinancialInstrumentsDeferredTaxAssetsPostemploymentBenefitAssetsAndRightsArisingUnderInsuranceContracts', 'PropertyPlantAndEquipment'}
+def market(n=5):
+    """Sales and long-lived assets by place for every company that files a yearly report, from the SEC's bulk quarterly tables."""
+    import csv, io, zipfile
+    csv.field_size_limit(10 ** 9); page = get('https://www.sec.gov/data-research/sec-markets-data/financial-statement-data-sets', True).decode('utf-8', 'replace'); urls = sorted(set(re.findall(r'/files/[^"]*?financial-statement-data-sets/(\d{4}q\d)\.zip', page)), reverse=True)[:n]; out = {}
+    for q in urls:
+        z = zipfile.ZipFile(io.BytesIO(get(f'https://www.sec.gov/files/dera/data/financial-statement-data-sets/{q}.zip', True, timeout=600))); rd = lambda f: csv.DictReader(io.TextIOWrapper(z.open(f), 'utf-8', 'replace'), delimiter='\t', quoting=csv.QUOTE_NONE)
+        sub = {r['adsh']: r for r in rd('sub.txt') if r['form'].split('/')[0] in ('10-K', '20-F', '40-F', '10-KT')}; rows = collections.defaultdict(list)
+        for r in rd('num.txt'):
+            s = sub.get(r['adsh'])
+            if not s or r['ddate'] != s['period'] or r.get('coreg'): continue
+            k = 'r' if r['tag'] in GEO_TAGS and r['qtrs'] == '4' else 'a' if r['tag'] in AST_TAGS and r['qtrs'] == '0' else None
+            if not k or not r['value']: continue
+            g = dict(x.split('=', 1) for x in r['segments'].strip(';').split(';') if '=' in x)
+            if set(g) - {'Geographical', 'ConsolidationItems'} or 'Operating' not in g.get('ConsolidationItems', 'Operating'): continue
+            rows[r['adsh']].append([k, r['tag'], g.get('Geographical', ''), float(r['value']), r['uom']])
+        for a, s in sub.items():
+            if a in rows and (s['cik'] not in out or s['period'] > out[s['cik']]['end']): out[s['cik']] = {'n': s['name'], 'c': s['countryba'], 'inc': s['countryinc'], 'sic': s['sic'], 'form': s['form'], 'end': s['period'], 'rows': rows[a]}
+        log('market', q, len(sub), 'yearly reports,', len(out), 'companies so far')
+    save(ROOT / 'cache/market.json.gz', out)
+
 ETF = '''SPY VOO IVV SPYM VTI ITOT SCHB SCHX VV RSP QQQ QQQM DIA IWM IWB IWV IWF IWD VUG VTV MGK MGC VB VO VBR VBK IJH IJR MDY SCHA SCHM SCHG SCHV SCHD VIG VYM DGRO NOBL HDV DVY SDY SPYD SPYG SPYV JEPI JEPQ DIVO COWZ QUAL MTUM USMV SPLV VLUE SPHQ MOAT AVUV AVUS DFAC DFUS CGDV CGGR ESGU
 XLK XLF XLV XLE XLI XLY XLP XLU XLB XLRE XLC VGT VHT VFH VDE VIS VCR VDC VPU VAW VOX VNQ SCHH IYR FTEC SMH SOXX SOXQ IGV CIBR HACK SKYY XBI IBB IHI ITA XAR PPA KRE KBE XOP OIH AMLP XHB ITB XRT JETS TAN ICLN LIT URA PAVE BOTZ ROBO AIQ GRID ARKK ARKG ARKW ARKF FDN FINX GDX GDXJ COPX XME WOOD PHO MOO
 VXUS IXUS VEU VEA IEFA EFA SCHF SPDW VWO IEMG EEM SCHE SPEM EMXC VT ACWI URTH VGK IEUR EZU FEZ VPL EWJ DXJ BBJP INDA EPI SMIN MCHI FXI KWEB ASHR CQQQ EWZ EWT EWY EWG EWU EWC EWA EWW EWH EWS EWL EWQ EWP EWI EWN EWD EIDO THD VNM TUR EZA KSA EPOL ARGT ILF AAXJ VSS SCZ AVDV AVEM IDV VYMI VIGI
@@ -64,7 +86,7 @@ def fund(t, where):
     H.sort(key=lambda h: -h[4]); save(p, {'t': t, 'acc': acc[0], 'name': q(root, 'seriesName') if (q(root, 'seriesName') or 'N/A') != 'N/A' else q(root, 'regName'), 'end': q(root, 'repPdDate'), 'net': q(root, 'netAssets'), 'h': H, 'rest': {k: round(v, 4) for k, v in rest.items()}}); return len(H)
 
 def main():
-    what = sys.argv[1:] or ['facts', 'funds']
+    what = sys.argv[1:] or ['facts', 'funds', 'market']
     if not B.SEC_UA: sys.exit('SEC_USER_AGENT is not set')
     if 'facts' in what:
         L = [d for p in sorted((ROOT / 'data/co').glob('*.json')) if '.stores' not in p.name for d in [json.loads(p.read_text())] if not (d.get('geo') or {}).get('rev') and d.get('url')]
@@ -73,6 +95,9 @@ def main():
             for x in cf.as_completed(f):
                 try: log('facts', f[x], x.result())
                 except Exception as e: log('facts', f[x], 'failed', type(e).__name__, str(e)[:120])
+    if 'market' in what:
+        try: market()
+        except Exception as e: log('market failed', type(e).__name__, str(e)[:300])
     if 'funds' in what:
         m = js(get('https://www.sec.gov/files/company_tickers_mf.json', True)); i = {k: n for n, k in enumerate(m['fields'])}; where = {r[i['symbol']]: r[i['seriesId']] for r in m['data']}
         for r in js(get('https://www.sec.gov/files/company_tickers.json', True)).values(): where.setdefault(r['ticker'], str(r['cik_str']).zfill(10))
