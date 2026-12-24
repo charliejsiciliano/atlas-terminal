@@ -3,7 +3,7 @@ import { $, csv, esc, save } from './data.js';
 import { G, S, keyData, relook } from './app.js';
 import { LOOK, RAMP } from './colors.js';
 import { here } from './route.js';
-import { gate, marked, modal, plusPage, shut } from './plus.js';
+import { gate, marked, modal, pitch, plusPage, shut } from './plus.js';
 import { A, lookDel, lookPut, looksGet, signIn } from './account.js';
 import { apply, snap } from './tours.js';
 import { FRAME, block, globe, key } from './card.js';
@@ -28,7 +28,7 @@ ${words}${font}${range('scale', 'Text size', .7, 1.6, .05)}${spec.kind !== 'scat
 }
 function build() {
   let el = $('#studio'); if (!el) { el = document.createElement('section'); el.id = 'studio'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Export'); document.body.append(el); } el.hidden = false; document.body.classList.add('studying');
-  el.innerHTML = `<div class="hd"><h2>${pic ? 'Export a picture' : 'Export a chart'}</h2><button class="close" data-shut aria-label="Close">×</button></div><div class="see"></div><div class="ctr">${controls()}</div><div class="outs"><button class="btn go" data-save="png">Save PNG</button>${pic ? '<button class="btn" data-save="copy">Copy</button>' : '<button class="btn" data-save="svg">Save SVG</button><button class="btn" data-save="csv">Spreadsheet</button>'}${here().key === 'events' && !pic ? '' : `<button class="btn" data-keep>${open ? 'Save changes' : 'Save to account'}</button>${open ? '<button class="btn" data-keep="new">Save as new</button>' : ''}`}<button class="lk" data-reset>Reset</button></div>`;
+  el.innerHTML = `<div class="hd"><h2>${pic ? 'Export a picture' : 'Export a chart'}</h2><button class="close" data-shut aria-label="Close">×</button></div><div class="see"></div><div class="ctr">${controls()}</div><div class="outs"><button class="btn go" data-save="png">Save PNG</button>${pic ? '<button class="btn" data-save="copy">Copy</button>' : '<button class="btn" data-save="svg">Save SVG</button><button class="btn" data-save="csv">Spreadsheet</button>'}${here().key === 'events' && !pic ? '' : `<button class="btn" data-keep>${open ? 'Save changes' : 'Save to account'}</button>${open ? '<button class="btn" data-keep="new">Save as new</button>' : ''}`}<button class="lk" data-reset>Reset</button>${pitch('Design it free', 'Saving it comes with Plus', 'Exporting comes with Plus.')}</div>`;
   el.onclick = click; el.oninput = input; el.onchange = e => { const k = e.target.dataset.y; if (k) { o[k] = +e.target.value; if (o.from >= o.to) o[k === 'from' ? 'to' : 'from'] = undefined; draw(); } }; if (pic) hand(el.querySelector('.see'));
 }
 const again = () => { const c = $('#studio .ctr'), t = c.scrollTop; c.innerHTML = controls(); c.scrollTop = t; };

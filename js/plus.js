@@ -1,8 +1,11 @@
 // Atlas Plus: what it includes, who has it, and the box that explains it. Limits are checked again on the server.
 import { $, esc } from './data.js';
-import { A, buy, check, paid, renew, signIn } from './account.js';
+import { A, buy, check, onAccount, paid, renew, signIn } from './account.js';
 export const PRICE = { month: 5, year: 40 }, FREE = { books: 1, tours: 3 }, PLUS = { books: 10, tours: 50, looks: 40 };
 const LIST = [['Export anything', 'Chart and map pictures, tour videos and spreadsheets, in your colors and sizes. Save setups to reopen on any device'], ['Portfolio alerts', 'Know when something happens in a country your money depends on'], ['Your own daily rundown', 'The globe tour, only for places you are exposed to'], ['50 saved tours', 'Free accounts keep 3'], ['10 portfolios', 'Free accounts keep 1'], ['No watermark', 'When you present or export']];
+// ---- Plus marks around the site, for everyone who doesn't have it. css/app.css shows them while the page has the class "free"
+const flag = () => document.body.classList.toggle('free', !!document.querySelector('meta[name="pages"]') && !(A.in && A.plus) && (A.known ? A.sell : !A.in)); onAccount(flag); flag();
+export const pitch = (t, d, why = '') => `<button class="up" data-do="plus" data-why="${esc(why)}"><span><b>${t}</b><small>${d}</small></span><em>Get Plus</em></button>`;
 let every = 'year', back = null; const receipt = new URLSearchParams(location.search).get('paid'); // read before the address is tidied
 
 // ---- one box for every question the site asks
@@ -16,7 +19,8 @@ addEventListener('keydown', e => { const el = $('#modal'); if (e.key === 'Escape
 
 const later = p => p.catch(e => { modal('<h2>There is a newer version</h2><p>Refresh to keep going. Saved portfolios and tours are not affected.</p><div class="acts"><button class="btn go" data-r>Refresh</button></div>', b => { if ('r' in b.dataset) location.reload(); }); throw e; });
 export const studio = () => later(import('./studio.js')), film = () => later(import('./film.js'));
-export function plusPage(why = '') {
+export async function plusPage(why = '') {
+  if (!A.known) await check(true); // signed out, nothing has asked the server yet
   const day = t => new Date(t).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }), sale = A.sell, mine = A.in && A.plus && !(sale && A.gift && !A.until);
   const foot = mine ? (A.until > 4e12 ? '<p><b>You have Plus for good.</b></p>' : sale && A.until ? `<p>${A.ending ? `You have Plus until ${day(A.until - 3 * 864e5)}. It will not renew.` : `You have Plus. It renews on ${day(A.until - 3 * 864e5)}.`}</p><div class="acts"><button class="btn" data-p="${A.ending ? 'on' : 'off'}">${A.ending ? 'Keep it going' : 'Stop renewing'}</button></div>` : '<p><b>You have Plus.</b> It is free while Atlas Terminal is new. We will tell you here before that changes.</p>')
     : sale ? `${A.gift ? `<p><b>You have Plus free until ${day(A.gift)}</b>, for being here early.</p>` : ''}<div class="seg" role="group" aria-label="Pay every">${[['year', `$${PRICE.year} a year`], ['month', `$${PRICE.month} a month`]].map(([k, n]) => `<button data-p="${k}" class="${every === k ? 'on' : ''}" aria-pressed="${every === k}">${n}</button>`).join('')}</div><div class="acts">${A.in ? '<button class="btn go" data-p="buy">Get Plus</button>' : `<a class="btn go" href="${esc(signIn())}">Sign in to get Plus</a>`}</div><p class="mut">${every === 'year' ? `Works out to $${(PRICE.year / 12).toFixed(2)} a month. ` : ''}Renews until you stop it, which you can do here any time. Tax may be added. No refunds. <a href="pricing/">Pricing</a> <a href="terms/#plus">Terms</a></p>`

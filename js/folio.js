@@ -5,7 +5,7 @@ import { openCompany } from './stocks.js';
 import { sync } from './route.js';
 import { fold } from './names.js';
 import { A, count, link, check, saveSoon, pick, leave, signIn } from './account.js';
-import { FREE, PLUS, gate, modal, shut } from './plus.js';
+import { pitch, FREE, PLUS, gate, modal, shut } from './plus.js';
 import { alerts, alertsTab, seen, unread } from './alerts.js';
 const KEY = 'atlas-folio', F = { books: [], at: 0, view: 'all', tab: 'exp', iso: null, all: false, rev: null, dirty: false }; // rev: the account's copy this one matches, if signed in
 for (const k of ['h', 'unit', 'n']) Object.defineProperty(F, k, { get: () => F.books[F.at][k], set: v => { F.books[F.at][k] = v; } }); // F.h is the holdings of the portfolio being shown
@@ -70,6 +70,7 @@ function exposure(b) {
 <p class="mut fk"><i></i>Reported<i class="es"></i>Estimated</p>
 ${L.map(r => `<button class="gs" data-fi="${r.i}"><span>${esc(nm(r.i))}</span><b>${pc(r.v)}</b>${bar(r, mx)}</button>`).join('')}
 ${R.rows.length > 10 ? `<button class="lk fm" data-fall>${F.all ? 'Show fewer' : 'Show all'}</button>` : ''}
+${pitch('Know when this changes', 'Alerts and a daily rundown for the countries you depend on', 'Plus watches the countries your holdings depend on.')}
 <div class="hk"><div class="ramp">${HEAT.map(c => `<i style="background:${c}"></i>`).join('')}</div><div class="ends"><span>Under 0.1%</span><span>1%</span><span>Over 25%</span></div></div>
 <div class="fq ${R.rep < 40 ? 'lo' : ''}"><b>${Math.round(R.rep)}% reported, ${100 - Math.round(R.rep)}% estimated</b><p>${F.view === 'fuel' ? 'Companies do not publish where their fuel comes from, so this view is all estimate.' : `Companies choose how to split sales by place. Some name countries, some only regions, some nothing.${thin.length ? ` Thinnest here: ${esc(thin.sort((x, y) => y.p - x.p).slice(0, 3).map(h => h.x.name).join(', '))}.` : ''}`}</p><details><summary>Data for each holding</summary>${R.L.map(h => `<div class="fd"><b>${esc(h.t)}</b><span>${say(h.x)}</span></div>`).join('')}</details></div>
 <dl class="fz">${R.top ? `<dt>Biggest stock</dt><dd>${esc(T)}, ${pc(R.top[1])}${R.L.some(h => h.x.fund) ? ' counting your ETFs' : ''}</dd>` : ''}${R.sect ? `<dt>Biggest industry</dt><dd>${esc(R.sect[0])}, ${pc(R.sect[1])}</dd>` : ''}</dl>
