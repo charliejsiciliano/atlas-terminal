@@ -6,7 +6,7 @@ self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.o
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(k => Promise.all(k.filter(n => n.startsWith('atlas-') && n !== NOW && n !== KEEP).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 const put = (name, req, res) => { if (res.ok && res.status === 200) { const copy = res.clone(); caches.open(name).then(c => c.put(req, copy)).catch(() => { }); } return res; };
 self.addEventListener('fetch', e => {
-  const r = e.request, u = r.url; if (r.method !== 'GET' || !u.startsWith(root) || r.headers.has('range')) return;
+  const r = e.request, u = r.url; if (r.method !== 'GET' || !u.startsWith(root) || u.startsWith(root + 'api/') || r.headers.has('range')) return;
   if (r.mode === 'navigate') { e.respondWith(fetch(r).catch(async () => (await caches.match(root + '404.html')) || Response.error())); return; }
   if (u.includes('?v=' + V)) { e.respondWith(caches.match(r).then(h => h || fetch(r).then(x => put(NOW, r, x)))); return; }
   if (/\/(fonts|snd|icons)\/|\/tex\/[a-z0-9]+\.jpg/.test(u)) { e.respondWith(caches.match(r).then(h => h || fetch(r).then(x => put(KEEP, r, x)))); return; }

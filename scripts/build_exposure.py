@@ -15,7 +15,7 @@ Run with --test to print the checks.
 import collections, csv, datetime, gzip, io, json, math, re, statistics as st, sys
 import build_companies as B
 from build_companies import ROOT, X, SUB, NAME, CN, get, dump, log
-B.ISO2.update(json.loads((ROOT / 'scripts/iso2.json').read_text())); ISO2 = B.ISO2; ISOS = [i for i in NAME if i != 'ATA']; TEST = '--test' in sys.argv
+B.ISO2.update(json.loads((ROOT / 'scripts/iso2.json').read_text())); ISO2 = {k: v if v in NAME else {'REU': 'FRA', 'GLP': 'FRA', 'MTQ': 'FRA', 'GUF': 'FRA', 'MYT': 'FRA', 'BES': 'NLD'}.get(v) for k, v in B.ISO2.items()}; ISO2 = {k: v for k, v in ISO2.items() if v}; ISOS = [i for i in NAME if i != 'ATA']; TEST = '--test' in sys.argv
 rd = lambda p: json.loads(gzip.decompress(p.read_bytes()))
 def norm(v, to=1.0): s = sum(v.values()); return {k: x / s * to for k, x in v.items()} if s else {}
 def add(a, b, w=1.0):

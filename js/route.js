@@ -25,7 +25,7 @@ function put() {
   try { window.history[moved ? 'pushState' : 'replaceState'](null, '', to); } catch { }
 }
 function read() {
-  let h = ''; try { h = decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch { } if (h) return h;
+  let h = ''; try { h = decodeURIComponent(location.hash.slice(1)).toLowerCase(); } catch { } if (h === 'portfolio-retry') return 'portfolio'; if (h) return h;
   const [k, id] = location.pathname.slice(base.pathname.length).split('/'); if (!id) return ''; if (k === 'stock') return 'stock-' + id.toLowerCase(); if (k === 'country') return DB.countries.find(c => slug(c.n) === id)?.id.toLowerCase() || ''; return k === 'map' ? id : '';
 }
 export async function route() {

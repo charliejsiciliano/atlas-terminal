@@ -278,7 +278,7 @@ function soundBox() { // one row in Settings that opens to two volume bars, each
 }
 function settings(open) {
   const el = $('#set'); el.hidden = !open; $('#gear').setAttribute('aria-expanded', open); $('#gear').classList.toggle('on', open); if (!open) return; const tg = (id, n) => `<button class="sw2 ${S.view[id] ? 'on' : ''}" data-vw="${id}" role="switch" aria-checked="${!!S.view[id]}"><span>${n}</span><i></i></button>`;
-  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${soundBox()}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab two" data-share><span>Share this view</span><small></small></button><button class="ab in" data-go="about">About</button>`;
+  el.innerHTML = `${webBox()}<h3>Globe look</h3><div class="seg"><button data-look="r" class="${S.term ? '' : 'on'}">Realistic</button><button data-look="t" class="${S.term ? 'on' : ''}">Terminal</button></div>${soundBox()}${tg('daynight', 'Real day and night')}${tg('autospin', 'Slow spin when idle')}<button class="ab two" data-share><span>Share this view</span><small></small></button><div class="abs"><button class="ab in" data-go="about">About</button><a class="ab in" href="privacy/">Privacy</a><a class="ab in" href="terms/">Terms</a></div>`;
 }
 function wire() {
   document.addEventListener('click', e => {

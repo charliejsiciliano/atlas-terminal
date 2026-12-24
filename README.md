@@ -64,3 +64,7 @@ For learning, not investment advice.
 ## Pages, previews and hosting
 `bash scripts/build_site.sh` builds the finished site into `_site`: a real page for every country, map and company (`scripts/pages.mjs`), the preview pictures people see when a link is shared (`scripts/cards.py`), a sitemap, and the offline copy phones keep (`sw.js`).
 Cloudflare runs that script and publishes the result on every push to `main` (settings in `wrangler.jsonc`). The site's address lives in `site.json`. The old GitHub Pages address only forwards people to the same page on the new site (`scripts/forward.mjs`).
+
+## Accounts
+
+Optional Google sign-in keeps a portfolio in step across devices. `worker/index.js` answers only `/api/*` on Cloudflare; every other address is a plain file. The D1 database `atlas-accounts` holds a Google ID number and the holdings, nothing else. The client ID in `wrangler.jsonc` is public by design; leave it empty to switch accounts off. Google settings: console.cloud.google.com, project Atlas Terminal.
