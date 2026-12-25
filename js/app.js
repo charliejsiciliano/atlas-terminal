@@ -1,6 +1,6 @@
 import { startPrefs } from './prefs.js';
 import { MAIL } from './account.js';
-import { side, startSide } from './side.js';
+import { side, startSide, startSwipe } from './side.js';
 import { Globe, arc, path, xyz, wrap } from './globe.js';
 import { $, esc, load, DB, boot, decode, allLines, innerLines, outline, hit, fmt, val, series, pts, at, REGIME, RT, big } from './data.js';
 import { RAMP, CAT, catKey, bins, colorOf } from './colors.js';
@@ -315,7 +315,7 @@ function wire() {
   $('#legend').addEventListener('change', e => e.target.dataset.y && drawLegend());
   let fp = null; $('#q').addEventListener('input', e => { fp = find(e.target.value); }); $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const b = e.target; Promise.resolve(fp).then(() => find(b.value)).then(() => goHit(hs)); } else if (e.key === 'Escape') { e.stopPropagation(); $('#hits').hidden = true; e.target.blur(); finding(false); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); hs = (hs + (e.key === 'ArrowDown' ? 1 : -1) + hl.length) % (hl.length || 1); document.querySelectorAll('#hits button').forEach((b, i) => b.classList.toggle('on', i === hs)); } });
   addEventListener('keydown', e => { if (S.stage && !document.body.classList.contains('menus')) return; if (e.key === '/' && !/INPUT|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); finding(true); $('#q').focus(); } if (e.key === 'Escape' && !/INPUT/.test(document.activeElement.tagName)) { if (!$('#sheet').hidden) { $('#sheet').hidden = true; sync(); } else if (cat) { cat = null; drawTray(); } else closePanel(); } });
-  startSide(offset); addEventListener('resize', offset);
+  startSide(offset); startSwipe(() => closePanel()); addEventListener('resize', offset);
   setInterval(() => { G.setSun(); if (!S.stage && S.view.autospin && !G.spin && !S.sel && !S.mode && !cat && $('#sheet').hidden && G.alt > 1.8 && performance.now() - G.lastTouch > 45000) G.spin = true; }, 15000);
   startTours(); startToday(); startRoutes(); startPrefs(); startProfile(); startAlerts();
 }

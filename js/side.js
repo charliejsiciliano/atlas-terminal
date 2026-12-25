@@ -17,3 +17,17 @@ export function startSide(moved) {
   g.onkeydown = e => { const k = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (k) { e.preventDefault(); e.stopPropagation(); set(side() + k); keep(); } };
   addEventListener('resize', fit); fit();
 }
+// On phones the panel sits at the bottom. Pull it down to close: from its top part any time, or from the list once that is scrolled to the start.
+export function startSwipe(close) {
+  const p = document.getElementById('panel'); let d = null; const put = (y, ease) => { p.style.transition = ease ? 'transform .22s cubic-bezier(.3,.7,.3,1)' : 'none'; p.style.transform = `translateY(${y}px)`; }, clear = () => { p.style.transition = p.style.transform = ''; };
+  const move = e => {
+    if (!d) return; if (e.touches.length > 1) return end(e); const t = e.touches[0], x = t.clientX - d.x, y = t.clientY - d.y; if (!d.on) { if (Math.abs(x) > Math.abs(y) || y < 0) { if (Math.hypot(x, y) > 6) drop(); return; } if (y > 0 && e.cancelable) e.preventDefault(); if (y < 6) return; if (!e.cancelable) return drop(); d.on = true; d.y += 6; }
+    if (e.cancelable) e.preventDefault(); const at = Math.max(0, t.clientY - d.y), dt = e.timeStamp - d.t; if (dt > 0) d.v = d.v * .4 + (at - d.at) / dt * .6; d.at = at; d.t = e.timeStamp; put(at);
+  };
+  const drop = () => { if (!d) return; for (const [k, f] of [['touchmove', move], ['touchend', end], ['touchcancel', end]]) d.el.removeEventListener(k, f); d = null; };
+  const end = e => { if (!d) return; const { on, at, v } = d, still = e.timeStamp - d.t > 120; drop(); if (!on) return; if (e.type === 'touchend' && (at > p.offsetHeight * .3 || (at > 24 && v > .45 && !still))) { put(p.offsetHeight + 20, true); setTimeout(() => { close(); clear(); }, 210); } else { put(0, true); setTimeout(() => d?.on || clear(), 230); } };
+  p.addEventListener('touchstart', e => { // the listeners sit on what was touched, so a refresh of the list mid-swipe can't lose them
+    drop(); if (innerWidth > 760 || e.touches.length > 1 || e.target.closest('input,select,textarea')) return; const list = e.target.closest('.pb'); if (list && list.scrollTop > 0) return; const t = e.touches[0]; d = { el: e.target, x: t.clientX, y: t.clientY, at: 0, v: 0, t: e.timeStamp, on: false };
+    d.el.addEventListener('touchmove', move, { passive: false }); d.el.addEventListener('touchend', end); d.el.addEventListener('touchcancel', end);
+  }, { passive: true });
+}
