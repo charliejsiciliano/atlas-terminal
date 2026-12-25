@@ -13,7 +13,8 @@
     "PLUS_SINCE": "2026-12-24T23:30:00Z", // accounts made before this keep Plus free for 30 days
     "STRIPE_MONTH": "price_1UqKMYCq4QWevsHS6ZSVHkjg", // live prices, $5 a month and $40 a year
     "STRIPE_YEAR": "price_1UqKMXCq4QWevsHSKRtJ7e7w",
-    "STRIPE_MANAGED": "yes" // Stripe handles sales tax
+    "STRIPE_MANAGED": "yes", // Stripe handles sales tax
+    "OWNER": "1" // the account that sees how many people pressed the Plus buttons
   },
   "observability": { "enabled": false },
   "routes": [

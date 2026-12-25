@@ -1,11 +1,12 @@
 // Atlas Plus: what it includes, who has it, and the box that explains it. Limits are checked again on the server.
 import { $, esc } from './data.js';
-import { A, buy, check, onAccount, paid, renew, signIn } from './account.js';
+import { A, buy, check, clicked, onAccount, paid, renew, signIn } from './account.js';
 export const PRICE = { month: 5, year: 40 }, FREE = { books: 1, tours: 3 }, PLUS = { books: 10, tours: 50, looks: 40 };
 const LIST = [['Export anything', 'Chart and map pictures, tour videos and spreadsheets, in your colors and sizes. Save setups to reopen on any device'], ['Portfolio alerts', 'Know when something happens in a country your money depends on'], ['Your own daily rundown', 'The globe tour, only for places you are exposed to'], ['50 saved tours', 'Free accounts keep 3'], ['10 portfolios', 'Free accounts keep 1'], ['No watermark', 'When you present or export']];
 // ---- Plus marks around the site, for everyone who doesn't have it. css/app.css shows them while the page has the class "free"
 const flag = () => document.body.classList.toggle('free', !!document.querySelector('meta[name="pages"]') && !(A.in && A.plus) && (A.known ? A.sell : !A.in)); onAccount(flag); flag();
 export const pitch = (t, d, why = '') => `<button class="up" data-do="plus" data-why="${esc(why)}"><span><b>${t}</b><small>${d}</small></span><em>Get Plus</em></button>`;
+const told = new Set(); export const note = k => { if (told.has(k) || A.own || !document.body.classList.contains('free')) return; told.add(k); clicked(k); }; // counts that someone pressed, never who
 let every = 'year', back = null; const receipt = new URLSearchParams(location.search).get('paid'); // read before the address is tidied
 
 // ---- one box for every question the site asks
@@ -26,13 +27,13 @@ export async function plusPage(why = '') {
     : sale ? `${A.gift ? `<p><b>You have Plus free until ${day(A.gift)}</b>, for being here early.</p>` : ''}<div class="seg" role="group" aria-label="Pay every">${[['year', `$${PRICE.year} a year`], ['month', `$${PRICE.month} a month`]].map(([k, n]) => `<button data-p="${k}" class="${every === k ? 'on' : ''}" aria-pressed="${every === k}">${n}</button>`).join('')}</div><div class="acts">${A.in ? '<button class="btn go" data-p="buy">Get Plus</button>' : `<a class="btn go" href="${esc(signIn())}">Sign in to get Plus</a>`}</div><p class="mut">${every === 'year' ? `Works out to $${(PRICE.year / 12).toFixed(2)} a month. ` : ''}Renews until you stop it, which you can do here any time. Tax may be added. No refunds. <a href="pricing/">Pricing</a> <a href="terms/#plus">Terms</a></p>`
       : A.on ? `<p><b>Free while Atlas Terminal is new.</b> All it takes is a free account.</p><div class="acts"><a class="btn go" href="${esc(signIn())}">Continue with Google</a></div><p class="mut">New here? The same button makes your account. We keep your first name, holdings and tours, not your email. <a href="privacy/">Privacy</a></p>` : '<p>Accounts did not load. Check your connection and try again.</p>';
   modal(`<h2>Atlas Plus</h2>${why ? `<p class="why">${esc(why)}</p>` : ''}<ul class="pl">${LIST.map(([a, b]) => `<li><b>${a}</b><span>${b}</span></li>`).join('')}</ul>${foot}<p class="say" hidden></p>`, async b => {
-    const p = b.dataset.p, say = t => { const s = $('#modal .say'); if (s) { s.hidden = false; s.textContent = t; } }; if (p === 'year' || p === 'month') { every = p; plusPage(why); } else if (p) { b.disabled = true; try { if (p === 'buy') location.href = await buy(every); else { await renew(p === 'on'); plusPage(); } } catch { b.disabled = false; say('That did not go through. Try again in a minute.'); } }
+    if (b.matches('a.btn.go')) note('sign'); const p = b.dataset.p, say = t => { const s = $('#modal .say'); if (s) { s.hidden = false; s.textContent = t; } }; if (p === 'year' || p === 'month') { every = p; plusPage(why); } else if (p) { b.disabled = true; try { if (p === 'buy') { note('buy'); location.href = await buy(every); } else { await renew(p === 'on'); plusPage(); } } catch { b.disabled = false; say('That did not go through. Try again in a minute.'); } }
   });
 }
 export async function thanks() { // back from paying. Stripe tells the server, which can take a few seconds
   modal('<h2>Thank you</h2><p>Turning on Plus.</p>'); if (receipt) await paid(receipt).catch(() => { }); for (let i = 0; i < 8 && !A.until; i++) { await check(true); if (!A.until) await new Promise(r => setTimeout(r, 1500)); } if (A.until) plusPage(); else modal('<h2>Thank you</h2><p>Your payment went through. Plus turns on within a few minutes. If it does not, write to <a href="mailto:hello@atlasterminalapp.com">hello@atlasterminalapp.com</a>.</p>');
 }
-export async function gate(why) { if (!A.known) await check(true); if (A.in && A.plus) return true; plusPage(why); return false; }
+export async function gate(why) { if (!A.known) await check(true); if (A.in && A.plus) return true; note('gate'); plusPage(why); return false; }
 // The site's name on presentations and videos. Plus can turn it off
-export const marked = () => { if (!A.in || !A.plus) return true; try { return localStorage.getItem('atlas-mark') !== 'off'; } catch { return true; } };
-export const setMark = on => { try { localStorage.setItem('atlas-mark', on ? 'on' : 'off'); } catch { } };
+export const markOn = () => { try { return localStorage.getItem('atlas-mark') !== 'off'; } catch { return true; } }, marked = () => !A.in || !A.plus || markOn();
+export const setMark = on => { try { localStorage.setItem('atlas-mark', on ? 'on' : 'off'); } catch { } dispatchEvent(new Event('atlas-pref')); };

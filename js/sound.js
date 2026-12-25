@@ -2,7 +2,7 @@
 // Buttons and the background hum each have their own volume, starting at 15 and 40 with Sonar and Signal. Browsers keep a page silent until the first click. A pack has its own five button sounds; news, web and fly are shared.
 export const PACKS = [['space', 'Space'], ['glass', 'Glass'], ['keys', 'Keyboard'], ['sonar', 'Sonar']], HUMS = [['void', 'Void'], ['wind', 'Wind'], ['orbit', 'Orbit'], ['signal', 'Signal']];
 const BTN = ['tick', 'off', 'on', 'close', 'open'], NAMES = [...BTN, 'news', 'web', 'fly']; // later ones win when two happen at once
-const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { } };
+const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { } dispatchEvent(new Event('atlas-pref')); };
 const pct = v => Math.max(0, Math.min(100, Math.round(v) || 0)), one = (list, k, d) => list.some(p => p[0] === get(k)) ? get(k) : d;
 const DV = 15, DH = 40; // the defaults
 let vol = pct(get('atlas-vol') ?? DV), pack = one(PACKS, 'atlas-pack', 'sonar'), hv = pct(get('atlas-humvol') ?? DH), kind = one(HUMS, 'atlas-hum', 'signal'), used = false, next = null, lastFly = 0, vt = 0, ht = 0;
@@ -46,6 +46,10 @@ function touch(e) { // the first clicks give every player permission for the res
 for (const e of ['mousedown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(e, touch, { capture: true, passive: true });
 export function say(k) { if (!vol || !used) return; if (next) { if (NAMES.indexOf(k) > NAMES.indexOf(next)) next = k; return; } next = k; setTimeout(() => { const q = next; next = null; if (vol) play(q); }, 0); }
 export function whoosh(ms) { const n = performance.now(); if (!vol || !used || ms < 700 || n - lastFly < 350) return; lastFly = n; play('fly'); }
+export const tuned = () => ({ vol, pack, hv, hum: kind });
+export function tune(p) { // the account's sound settings, taken on without playing anything new
+  const was = JSON.stringify(tuned()); if (p.vol != null) vol = pct(p.vol); if (PACKS.some(x => x[0] === p.pack)) pack = p.pack; if (p.hv != null) hv = pct(p.hv); if (HUMS.some(x => x[0] === p.hum)) kind = p.hum; if (JSON.stringify(tuned()) === was) return; keep('atlas-vol', vol); keep('atlas-pack', pack); keep('atlas-humvol', hv); keep('atlas-hum', kind); if (used) { ready(); humming(); }
+}
 export const volume = () => vol, packOn = () => pack, humVolume = () => hv, humOn = () => kind;
 let heard = 0; // while the slider moves, a click now and then lets you hear the level
 export function setVolume(v, done) {

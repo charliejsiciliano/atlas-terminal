@@ -83,6 +83,10 @@ Free: everything on the globe, the daily rundown, present mode with our name on 
 
 Everyone without Plus sees a Get Plus button in the top bar, a small Plus tag on what it unlocks, and a few cards (`pitch` in `js/plus.js`). All of it hangs on the class `free` on the page. To tag something else, add it to the list under "Plus marks" in `css/app.css`.
 
+`OWNER` in `wrangler.jsonc` is the number of the account that sees "Plus clicks" in its profile card. The site counts four presses a day with nothing about who (`counts` table, one row per day and kind): `open` pressed Get Plus, `gate` tried a locked feature, `sign` went to sign in, `buy` went to pay.
+
+The profile card is `js/profile.js`. Settings that follow someone between devices are in `js/prefs.js` and the `prefs` column.
+
 Saved export setups (My exports) are about 1 KB of text each, 40 at most per account, in the `looks` table. The pictures themselves are never stored.
 
 `PLUS` in `wrangler.jsonc` is `open`, `test` or `paid`. `open`: anyone signed in has Plus. `test`: the same, except in a tab opened at `atlasterminalapp.com/#plus-test`, which sees the paid version. Use it with Stripe's sandbox. `paid`: people pay.
