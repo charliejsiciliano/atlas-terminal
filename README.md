@@ -79,7 +79,7 @@ Optional Google sign-in keeps a portfolio in step across devices. `worker/index.
 
 ## Plus
 
-Free: everything on the globe, the daily rundown, present mode with our name on it, 3 saved tours, 1 portfolio. Plus: exports, 40 saved export setups, alerts, your own rundown, 50 tours, 10 portfolios, no watermark. `js/plus.js` explains it, `worker/index.js` enforces the limits on what is saved. Exports happen in the browser, so that gate is only in the page.
+Free: everything on the globe, the daily rundown, present mode with our name on it, 3 saved tours, 1 portfolio. Plus: presenting any company in one click (`presentCompany` in `js/stocks.js`), exports, 40 saved export setups, alerts, your own rundown, 50 tours, 10 portfolios, no watermark. `js/plus.js` explains it, `worker/index.js` enforces the limits on what is saved. Exports happen in the browser, so that gate is only in the page.
 
 Everyone without Plus sees a Get Plus button in the top bar, a small Plus tag on what it unlocks, and a few cards (`pitch` in `js/plus.js`). All of it hangs on the class `free` on the page. To tag something else, add it to the list under "Plus marks" in `css/app.css`.
 

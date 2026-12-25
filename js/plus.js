@@ -2,7 +2,7 @@
 import { $, esc } from './data.js';
 import { A, buy, check, clicked, onAccount, paid, renew, signIn } from './account.js';
 export const PRICE = { month: 5, year: 40 }, FREE = { books: 1, tours: 3 }, PLUS = { books: 10, tours: 50, looks: 40 };
-const LIST = [['Export anything', 'Chart and map pictures, tour videos and spreadsheets, in your colors and sizes. Save setups to reopen on any device'], ['Portfolio alerts', 'Know when something happens in a country your money depends on'], ['Your own daily rundown', 'The globe tour, only for places you are exposed to'], ['50 saved tours', 'Free accounts keep 3'], ['10 portfolios', 'Free accounts keep 1'], ['No watermark', 'When you present or export']];
+const LIST = [['Export anything', 'Chart and map pictures, tour videos and spreadsheets, in your colors and sizes. Save setups to reopen on any device'], ['Portfolio alerts', 'Know when something happens in a country your money depends on'], ['Present any company', 'A ready-made tour in one click'], ['Your own daily rundown', 'The globe tour, only for places you are exposed to'], ['50 saved tours', 'Free accounts keep 3'], ['10 portfolios', 'Free accounts keep 1'], ['No watermark', 'When you present or export']];
 // ---- Plus marks around the site, for everyone who doesn't have it. css/app.css shows them while the page has the class "free"
 const flag = () => document.body.classList.toggle('free', !!document.querySelector('meta[name="pages"]') && !(A.in && A.plus) && (A.known ? A.sell : !A.in)); onAccount(flag); flag();
 export const pitch = (t, d, why = '') => `<button class="up" data-do="plus" data-why="${esc(why)}"><span><b>${t}</b><small>${d}</small></span><em>Get Plus</em></button>`;

@@ -12,6 +12,7 @@ async function build() {
   W.co = []; for (const [t, lo, la, home, isos, pts] of await load('data/x/web.json')) { for (const i of isos) { const q = spot(i); if (far([lo, la], q)) W.co.push({ t, a: home, b: i, s: arc([lo, la], q, .3, 30) }); } for (const [x, y, iso] of pts) if (far([lo, la], [x, y])) W.co.push({ t, a: home, b: iso, s: arc([x, y], [lo, la], .22, 30) }); }
 }
 const showing = () => web.on && !S.mode && !document.body.classList.contains('open');
+export const webStage = () => web.on && !web.time && !document.body.classList.contains('open') ? [web.trade && ['Trade', COL.trade], web.co && ['Companies', COL.co]].filter(Boolean).map(([n, c]) => [n, `rgb(${c.map(v => Math.round(v * 255))})`]) : [];
 export function syncWeb() { // hidden while a panel is open, back when it closes
   const v = showing(); for (const k of ['trade', 'co']) { const l = G.lines.get('web' + k); if (l) l.show = v && web[k] && (!web.time || today()); } const h = G.lines.get('webhist'); if (h) h.show = v && web.time && !today(); const tb = $('#tbar'); if (tb) { tb.hidden = !(v && web.time); if (tb.hidden) pause(); } if (!v) hotOff(); G.lights = S.mode || (S.sel && !S.st && document.body.classList.contains('open')) ? .38 : v ? .42 : 1; G.dirty = true;
 }

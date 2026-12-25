@@ -11,6 +11,7 @@ export function clearTies() { T.iso = null; wipe(); }
 export function tieBox(c) { // one button per kind of line, to turn it on or off
   const n = { xp: c.xp?.length, mp: c.mp?.length, co: T.iso === c.id ? T.n : 0 }; return `<div class="lays two three">${Object.entries(KINDS).filter(([k]) => k === 'co' || n[k]).map(([k, [name, col]]) => `<button class="lay ${off[k] ? '' : 'on'}" data-tie="${k}" aria-pressed="${!off[k]}" ${k === 'co' && !n.co ? 'hidden' : ''}><i style="background:${col}"></i><span>${name}</span><b>${n[k] || ''}</b></button>`).join('')}</div>`;
 }
+export const tieStage = () => T.iso && T.iso === S.sel && !S.mode ? Object.entries(KINDS).filter(([k]) => !off[k] && (k === 'co' ? T.n : DB.by[T.iso][k]?.length)).map(([, x]) => x) : []; // what the colors mean, for the stage
 export function tieKey(k, b) { off[k] = !off[k]; b.classList.toggle('on', !off[k]); b.setAttribute('aria-pressed', !off[k]); draw(); }
 function draw() {
   wipe(); const c = DB.by[T.iso]; if (!c) return; const A = spot(c.id), dots = [], end = (p, k, s) => dots.push([p[0], p[1], rgba(KINDS[k][1], 1), s]);

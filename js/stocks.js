@@ -7,6 +7,8 @@ import { S, G, panel, head, closePanel, applyFill, mark } from './app.js';
 import { tv, news } from './live.js';
 import { sync } from './route.js';
 import { also, score, near } from './names.js';
+import { gate } from './plus.js';
+import { play } from './stage.js';
 const FTM = 'https://charliejsiciliano.github.io/follow-the-money/';
 const C = { q: '', sec: '', sort: 'rev', city: null, tab: 'over', off: {}, hot: null };
 const K = { hq: ['Headquarters', '#ffffff'], sup: ['Suppliers and partners', '#d355c4'], cus: ['Customers', '#c99700'], fac: ['US factories and plants', '#e5533a'], places: ['Offices and other sites', '#338ced'], land: ['Countries it works in', '#12a886'], stores: ['Stores and branches', '#b79bff'] };
@@ -45,9 +47,9 @@ const ftm = d => `<a class="ftm" href="${FTM}#${esc(d.t)}" target="_blank" rel="
 const TABS = () => [['over', 'Overview'], ['where', 'Where'], ['sales', 'Sales'], ['who', 'Partners'], ['money', 'Money']];
 function draw(tab) {
   const { d, c } = C; C.tab = tab; clear();
-  panel(head(d.n, `${esc(d.t)}. ${esc(d.sub)}`) + `<div class="acts"><button class="btn" data-all>All stocks</button><button class="btn" data-pf="${esc(d.t)}">+ Portfolio</button></div>${ftm(d)}<div class="tabs t5">${TABS().map(([k, n]) => `<button data-ct="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
+  panel(head(d.n, `${esc(d.t)}. ${esc(d.sub)}`) + `<div class="acts"><button class="btn" data-all>All stocks</button><button class="btn" data-pf="${esc(d.t)}">+ Portfolio</button><button class="btn" data-pc>Present</button></div>${ftm(d)}<div class="tabs t5">${TABS().map(([k, n]) => `<button data-ct="${k}" class="${tab === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
   ({ over, where, sales, who, money })[tab]($('#panel .pb'), d, c); applyFill(); G.dirty = true;
-  $('#panel').onclick = e => { const b = e.target.closest('button'); if (!b || S.mode !== 'stocks') return; const x = b.dataset; if ('all' in x) openStocks(); else if (x.ct) draw(x.ct); else if (x.at) { const [lo, la, h] = x.at.split('|'); C.hot = [+lo, +la, h]; G.flyTo(+lo, +la, Math.min(G.alt, .5), 1200); } else if (x.lay) { C.off[x.lay] = !C.off[x.lay]; b.classList.toggle('on', !C.off[x.lay]); b.setAttribute('aria-pressed', !C.off[x.lay]); layers(); } else if ('stores' in x) stores(b); };
+  $('#panel').onclick = e => { const b = e.target.closest('button'); if (!b || S.mode !== 'stocks') return; const x = b.dataset; if ('all' in x) openStocks(); else if ('pc' in x) presentCompany(); else if (x.ct) draw(x.ct); else if (x.at) { const [lo, la, h] = x.at.split('|'); C.hot = [+lo, +la, h]; G.flyTo(+lo, +la, Math.min(G.alt, .5), 1200); } else if (x.lay) { C.off[x.lay] = !C.off[x.lay]; b.classList.toggle('on', !C.off[x.lay]); b.setAttribute('aria-pressed', !C.off[x.lay]); layers(); } else if ('stores' in x) stores(b); };
 }
 const frame = (pts, min = .3, ends = false) => { // turn and zoom so the places are in view
   const V = pts.filter(p => p && p[0] != null).map(p => xyz(p[0], p[1])); if (!V.length) return; const dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], un = v => { const l = Math.hypot(...v) || 1; return v.map(q => q / l); }; let m;
@@ -114,11 +116,27 @@ function who(b, d) {
   const li = x => `<button class="site" ${x.t ? `data-co="${x.t}"` : `data-at="${x.ll[0]}|${x.ll[1]}|${esc(x.n)}"`}><i style="background:${x.kind === 'sup' ? cs[0] : cs[1]}"></i><span>${esc(x.n)}${x.p ? `, ${x.p}% of ${x.kind === 'cus' ? 'sales' : 'purchases'}` : ''}</span><small>${esc(x.w)}</small></button>`;
   b.innerHTML = `${!d.read && !all.length ? '<p>Not available yet.</p>' : all.length ? '' : '<p>None named in annual reports.</p>'}${more('Suppliers and partners', A.map(li), 14)}${more('Customers', B.map(li), 14)}<div class="srcs">${d.url ? `<a href="${esc(d.url)}" target="_blank" rel="noopener">Annual report, filed ${esc(d.filed)}</a>` : ''}<span>Sorted automatically, may contain errors</span></div>`;
 }
+const books = d => { // the numbers behind the charts, in billions or millions
+  const ys = Object.keys(d.fin || {}).sort().slice(-12), f = (i, k = 1e3) => ys.filter(y => d.fin[y][i] != null).map(y => [+y, d.fin[y][i] / k]), big1 = Math.max(...f(0).map(p => p[1]), 0) >= 2, k = big1 ? 1e3 : 1, u = v => (v < 0 ? '-$' : '$') + (v => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(Math.abs(v) < 10 && v % 1 ? 1 : 0)))(Math.abs(v)) + (big1 ? 'B' : 'M'); return { ys, f, k, u };
+};
 function money(b, d) {
-  const ys = Object.keys(d.fin || {}).sort().slice(-12), f = (i, k = 1e3) => ys.filter(y => d.fin[y][i] != null).map(y => [+y, d.fin[y][i] / k]), big1 = Math.max(...f(0).map(p => p[1]), 0) >= 2, k = big1 ? 1e3 : 1, u = v => (v < 0 ? '-$' : '$') + (v => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString() : v.toFixed(Math.abs(v) < 10 && v % 1 ? 1 : 0)))(Math.abs(v)) + (big1 ? 'B' : 'M'); layers(); S.pins = hq(ends);
+  const { ys, f, k, u } = books(d); layers(); S.pins = hq(ends);
   const T = ys.slice(-5).reverse(), row = (n, i) => T.some(y => d.fin[y][i] != null) ? `<tr><td>${n}</td>${T.map(y => `<td>${d.fin[y][i] == null ? '' : usd(d.fin[y][i])}</td>`).join('')}</tr>` : '';
   b.innerHTML = `<h3>Revenue and profit</h3><div id="s1"></div>${f(4).length > 2 ? '<h3>Free cash flow</h3><div id="s2"></div>' : ''}<h3>Profit per $100 sold</h3><div id="s3"></div><h3>Last five years</h3><div class="scr"><table><thead><tr><th></th>${T.map(y => `<th>${y}</th>`).join('')}</tr></thead><tbody>${row('Revenue', 0)}${row('Gross profit', 2)}${row('R&D', 3)}${row('Profit', 1)}${row('Free cash flow', 4)}${row('Assets', 5)}${row('Debts and dues', 6)}</tbody></table></div><div class="acts" style="padding:14px 0 0"><a class="btn go" href="${FTM}#${esc(d.t)}" target="_blank" rel="noopener">Full breakdown</a></div><div class="srcs"><span>SEC filings via Follow the Money, fiscal years</span></div>`;
   line($('#s1'), [{ name: 'Revenue', color: PAL[0], pts: f(0, k) }, { name: 'Profit', color: PAL[2], pts: f(1, k) }], { yfmt: u, name: `${d.n} revenue and profit` }); if ($('#s2')) { const p = f(4, k); columns($('#s2'), p.map(x => x[0]), p.map(x => x[1]), { yfmt: u, color: PAL[0] }); } line($('#s3'), [{ name: 'Profit', color: PAL[2], pts: ys.filter(y => d.fin[y][0] > 0 && d.fin[y][1] != null).map(y => [+y, d.fin[y][1] / d.fin[y][0] * 100]) }], { yfmt: v => (v < 0 ? '-$' : '$') + Math.abs(v).toFixed(Math.abs(v) < 10 && v % 1 ? 1 : 0), name: `${d.n} profit per $100 sold` });
 }
 
 export const companyTab = () => C.tab || 'over';
+
+// ---------------------------------------------------------------- presenting one
+const split = d => { const g = d.geo?.rev, tot = g && (g.total || g.rows.reduce((s, r) => s + r[2], 0)); return tot ? [...g.rows].sort((x, y) => y[2] - x[2]).map(r => [r[0], r[2] / tot, r[1]]) : []; };
+export function coStage() { // what the colors on the globe mean right now, for the stage
+  if (S.mode !== 'stocks' || !S.co || !C.net) return []; if (C.tab === 'sales' && S.stock?.length) { const col = Object.fromEntries(S.stock); return split(C.d).filter(r => r[2].some(i => col[i])).slice(0, 5).map(r => [r[0], col[r[2].find(i => col[i])], pct(r[1] * 100)]).concat(C.net.land.length ? [['Works in', K.land[1]]] : []); }
+  return (NET[C.tab] || []).filter(k => C.net[k].length && shown(k)).map(k => [SHORT[k], K[k][1]]);
+}
+async function presentCompany() { // a ready-made tour, built from what the company's page already has
+  if (!await gate('Presenting a company in one click comes with Plus.')) return; const d = C.d, t = d.t, tab = C.tab, n = d.n.replace(/ \((The|Eli|Class [A-C])\)$/, '').replace(/,? (Inc|Corp|plc|N\.V)\.?$/, ''), { f, k, u } = books(d), N = C.net, rev = f(0, k), fcf = f(4, k), on = x => async () => { G.spin = false; if (S.co !== t) await openCompany(t, x); else draw(x); }, turn = go => async () => { await go(); const me = S.stage, i = me?.at; setTimeout(() => { if (me && S.stage === me && me.at === i) G.spin = true; }, 2600); }, card = fn => b => { b.innerHTML = '<div class="tall"><div></div></div>'; fn(b.querySelector('.tall>div')); };
+  const who = [N.sup.length && 'suppliers', N.cus.length && 'customers'].filter(Boolean).join(' and '); C.off = {};
+  play({ kind: 'tour', name: n, end: () => openCompany(t, tab), stops: [{ t: who ? `${n} ${who}` : `${n} headquarters`, go: on(who ? 'who' : 'over') }, split(d).some(r => r[2].length) && { t: `Where ${n} sells`, go: turn(on('sales')) },
+    rev.length > 2 && { t: `${n} revenue and profit`, chart: card(el => line(el, [{ name: 'Revenue', color: PAL[0], pts: rev }, { name: 'Profit', color: PAL[2], pts: f(1, k) }], { yfmt: u })) }, fcf.length > 2 && { t: `${n} free cash flow`, chart: card(el => columns(el, fcf.map(x => x[0]), fcf.map(x => x[1]), { yfmt: u, color: PAL[0] })) }].filter(Boolean).map(s => ({ s: 8, ...s })) });
+}

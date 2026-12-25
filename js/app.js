@@ -233,7 +233,7 @@ export function openCountry(iso, tab = 'rank', fly = true) {
 }
 function drawCountry() {
   const c = DB.by[S.sel], t = S.tab; const tabs = [['rank', 'Data'], ['trade', 'Trade'], ['near', 'Neighbors'], ['info', 'Profile']];
-  panel(head(c.n, esc([c.sub || c.region, c.cap && 'Capital: ' + c.cap].filter(Boolean).join('. '))) + `<div class="acts"><button class="btn go" data-cmp="${c.id}">Compare</button></div>${tieBox(c)}<div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
+  panel(head(c.n, esc([c.sub || c.region, c.cap && 'Capital: ' + c.cap].filter(Boolean).join('. '))) + `${tieBox(c)}<div class="tabs">${tabs.map(([k, n]) => `<button data-tab="${k}" class="${t === k ? 'on' : ''}">${n}</button>`).join('')}</div><div class="pb"></div>`);
   const b = $('#panel .pb'); ({ rank: tabRank, trade: tabTrade, near: tabNear, info: tabInfo })[t](b, c); ties(c);
 }
 const HEAD = ['gdp', 'gdppc', 'growth', 'inflation', 'policyrate', 'debt', 'unemployment', 'pop', 'lifeexp', 'milspend'];
