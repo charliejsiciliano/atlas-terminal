@@ -16,7 +16,10 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%230b1b2e' stroke='%238cc4ff' stroke-width='2'/><path d='M3 16h26M16 2c-9 9-9 19 0 28M16 2c9 9 9 19 0 28' fill='none' stroke='%238cc4ff' stroke-width='1.6'/></svg>">
 <link rel="privacy-policy" href="privacy/">
-<link rel="stylesheet" href="css/app.css">
+<style>html{background:#000}body{visibility:hidden}</style>
+<script>/* just after an update, some of the site's files can be missing for up to a minute. Wait on a dark page and try again */
+function again(){if(again.t)return;var n=0;try{n=+sessionStorage.getItem('atlas-wait')||0;sessionStorage.setItem('atlas-wait',n+1)}catch(e){n=99}if(n<30)again.t=setTimeout(function(){location.reload()},3000);else document.body&&(document.body.style.visibility='visible')}</script>
+<link rel="stylesheet" href="css/app.css" onerror="again()">
 </head>
 <body>
 <canvas id="gl"></canvas>
@@ -39,7 +42,7 @@
 <aside id="panel" aria-live="polite"></aside>
 <button id="grip" hidden><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.600" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg></button>
 <section id="sheet" hidden></section>
-<script type="module" src="js/app.js" onerror="try{var n=+sessionStorage.getItem('atlas-try')||0;if(n<6){sessionStorage.setItem('atlas-try',n+1);setTimeout(function(){location.reload()},4000)}}catch(e){}"></script>
+<script type="module" src="js/app.js" onerror="again()"></script>
 <noscript><p style="position:fixed;inset:auto 0 0;padding:20px;text-align:center;background:#000;z-index:99">Atlas Terminal is an interactive globe and needs JavaScript. It is free, with an optional plan, Atlas Plus, at $5 a month or $40 a year. <a href="terms/">Terms</a> <a href="privacy/">Privacy</a> <a href="mailto:hello@atlasterminalapp.com">Contact</a></p></noscript>
 </body>
 </html>

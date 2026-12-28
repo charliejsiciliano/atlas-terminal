@@ -7,7 +7,7 @@
 :root{--st:env(safe-area-inset-top,0px);color-scheme:dark;--ink:#e8edf2;--mut:#93a0ae;--line:rgba(160,190,220,.15);--panel:rgba(10,14,20,.95);--solid:#0c1015;--hover:rgba(150,190,230,.1);--acc:#8cc4ff;--on:#17324f;--r:10px;--pw:400px;--cond:"Barlow Semi Condensed",Barlow,sans-serif}
 .terminal{--panel:rgba(4,4,4,.93);--solid:#050505;--line:rgba(255,160,50,.24);--acc:#ffab3d;--on:#3d2405;--hover:rgba(255,160,50,.1);--r:2px}
 *{box-sizing:border-box;min-width:0}
-html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{visibility:visible}html,body{margin:0;height:100%;overflow:hidden;background:#000;color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 button,input,select{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer;text-align:left}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}[hidden]{display:none!important}
 #gl,#ov{position:fixed;inset:0;width:100%;height:100%;display:block}#ov{touch-action:none;cursor:grab;outline-offset:-3px}
