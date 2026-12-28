@@ -9,7 +9,7 @@ const spot = i => { const c = DB.by[i]; return c && (c.capll || c.lab); }, far =
 const wipe = () => { for (const k of ['xp', 'mp', 'co']) G.removeLines('tie' + k); G.removePoints('ties'); };
 export function clearTies() { T.iso = null; wipe(); }
 export function tieBox(c) { // one button per kind of line, to turn it on or off
-  const n = { xp: c.xp?.length, mp: c.mp?.length, co: T.iso === c.id ? T.n : 0 }; return `<div class="lays two three">${Object.entries(KINDS).filter(([k]) => k === 'co' || n[k]).map(([k, [name, col]]) => `<button class="lay ${off[k] ? '' : 'on'}" data-tie="${k}" aria-pressed="${!off[k]}" ${k === 'co' && !n.co ? 'hidden' : ''}><i style="background:${col}"></i><span>${k === 'co' ? `<b>${n.co || ''}</b> S&P 500 links` : name.replace('Top', 'Top ' + n[k])}</span></button>`).join('')}</div>`;
+  const n = { xp: c.xp?.length, mp: c.mp?.length, co: T.iso === c.id ? T.n : 0 }; return `<div class="lays two three">${Object.entries(KINDS).filter(([k]) => k === 'co' || n[k]).map(([k, [name, col]]) => `<button class="lay ${off[k] ? '' : 'on'}" data-tie="${k}" aria-pressed="${!off[k]}" ${k === 'co' && !n.co ? 'hidden' : ''}><i style="background:${col}"></i><span>${k === 'co' ? `<b>${n.co || ''}</b> S&P 500 links` : name}</span></button>`).join('')}</div>`;
 }
 export const tieStage = () => T.iso && T.iso === S.sel && !S.mode ? Object.entries(KINDS).filter(([k]) => !off[k] && (k === 'co' ? T.n : DB.by[T.iso][k]?.length)).map(([, x]) => x) : []; // what the colors mean, for the stage
 export function tieKey(k, b) { off[k] = !off[k]; b.classList.toggle('on', !off[k]); b.setAttribute('aria-pressed', !off[k]); draw(); }
