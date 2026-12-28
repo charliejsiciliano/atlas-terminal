@@ -38,3 +38,11 @@ export async function gate(why) { if (!A.known) await check(true); if (A.in && A
 // The site's name on presentations and videos. Plus can turn it off
 export const markOn = () => { try { return localStorage.getItem('atlas-mark') !== 'off'; } catch { return true; } }, marked = () => !A.in || !A.plus || markOn();
 export const setMark = on => { try { localStorage.setItem('atlas-mark', on ? 'on' : 'off'); } catch { } dispatchEvent(new Event('atlas-pref')); };
+
+// ---- Google refuses to sign anyone in inside the browser of TikTok, Instagram and the like, so those visitors are pointed to their real one first
+const ua = navigator.userAgent, APPS = [['TikTok', /TikTok|musical_ly|Bytedance|trill/i], ['Instagram', /Instagram/i], ['Facebook', /FBAN|FBAV|FB_IAB/i], ['Snapchat', /Snapchat/i], ['LinkedIn', /LinkedInApp/i], ['X', /Twitter/i]];
+export const inApp = () => navigator.standalone ? '' : APPS.find(a => a[1].test(ua))?.[0] || (/; wv\)/.test(ua) || (/iPhone|iPad|iPod/.test(ua) && !/Safari\//.test(ua)) ? 'this app' : '');
+document.addEventListener('click', e => {
+  const a = e.target.closest?.('a[href*="api/login"]'), app = a && inApp(); if (!app) return; e.preventDefault(); e.stopPropagation(); const droid = /Android/.test(ua), url = new URL(a.closest('.mbox') && a.closest('.mbox').querySelector('.vs') ? '#plus' : '', document.baseURI).href;
+  modal(`<h2>Open in ${droid ? 'Chrome' : 'Safari'} first</h2><p>Google sign-in doesn't work inside ${app}.</p><p>Tap the <b>•••</b> or share button in ${app}, then <b>Open in browser</b>. Or copy the link and paste it in ${droid ? 'Chrome' : 'Safari'}.</p>${droid ? `<a class="btn go wide" href="intent://${esc(url.replace(/^https?:\/\//, '').split('#')[0])}#Intent;scheme=https;package=com.android.chrome;end">Open in Chrome</a>` : ''}<button class="btn ${droid ? '' : 'go '}wide" data-lk style="margin-top:8px">Copy link</button>`, async b => { if (!('lk' in b.dataset)) return; let ok = false; try { await navigator.clipboard.writeText(url); ok = true; } catch { const t = document.createElement('textarea'); t.value = url; t.style.cssText = 'position:fixed;opacity:0'; document.body.append(t); t.select(); try { ok = document.execCommand('copy'); } catch { } t.remove(); } b.textContent = ok ? 'Copied' : url; });
+}, true);
