@@ -1,7 +1,10 @@
 name: Update data
 on:
   schedule:
-    - cron: '23 9 * * 1' # every Monday
+    - cron: '23 9 * * 1' # every Monday. GitHub sometimes skips a scheduled run, so the next three are backups: they stop at once if the data is under five days old
+    - cron: '47 15 * * 1'
+    - cron: '23 9 * * 2'
+    - cron: '23 9 * * 3'
     - cron: '41 10 2 * *' # store locations, once a month
   workflow_dispatch:
     inputs:
@@ -24,11 +27,13 @@ jobs:
         env: { ARGS: '${{ inputs.args }}', EVENT: '${{ github.event_name }}', CRON: '${{ github.event.schedule }}', SEC_USER_AGENT: '${{ secrets.SEC_USER_AGENT }}' }
         run: |
           set -o pipefail; mkdir -p cache
+          if [ "$EVENT" = schedule ] && [ "$CRON" != '41 10 2 * *' ] && [ -f data/x/refreshed.txt ] && [ $(( $(date +%s) - $(cat data/x/refreshed.txt) )) -lt 432000 ]; then echo 'Already refreshed this week'; exit 0; fi
           if [ "$EVENT" = push ]; then STEPS=$(jq -r .steps config/run.json); ARGS=$(jq -r .args config/run.json); else STEPS="world companies"; fi
           if [ "$CRON" = '41 10 2 * *' ]; then ARGS=--stores; fi
           case "$STEPS" in *world*) python scripts/update_data.py 2>&1 | tee cache/world-log.txt || true;; esac
           case "$STEPS" in *companies*) python scripts/build_companies.py $ARGS || true;; esac
           case "$STEPS" in *funds*|*companies*) python scripts/build_funds.py || true;; esac
+          case "$STEPS" in *world*) date +%s > data/x/refreshed.txt;; esac
           pip install -q numpy && python scripts/build_exposure.py || echo 'exposure kept from last time'
       - name: Save
         run: |

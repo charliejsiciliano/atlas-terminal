@@ -188,3 +188,4 @@ h1{white-space:nowrap}
 /* phones: a grab bar on the panel, which pulls down to close */
 @media(max-width:760px){#panel:before{content:"";position:absolute;left:50%;top:7px;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:rgba(190,205,220,.38)}#panel .ph{padding-top:22px}#panel>:not(.pb){touch-action:pan-x}}
 @media(max-width:480px){.vs th{padding-left:1px;padding-right:1px}.vs th s{font-size:11.5px;white-space:nowrap}}
+@media(max-width:350px){.lays.three .lay{font-size:12px;gap:4px;padding:0 4px}.lays.three .lay i{width:7px;height:7px}.lays.three .lay b{font-size:13px}.lays.three{padding:0 10px 8px;gap:3px}}

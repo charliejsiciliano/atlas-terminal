@@ -4,12 +4,12 @@ import { arc } from './globe.js';
 import { PAL } from './charts.js';
 import { S, G } from './app.js';
 const rgba = (h, a = 1) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).concat(a);
-const KINDS = { xp: ['Sells to', PAL[0]], mp: ['Buys from', PAL[1]], co: ['Companies', PAL[6]] }, off = {}, T = { iso: null, n: 0, list: [], segs: [], dots: [] };
+const KINDS = { xp: ['Top buyers', PAL[0]], mp: ['Top suppliers', PAL[1]], co: ['US companies', PAL[6]] }, off = {}, T = { iso: null, n: 0, list: [], segs: [], dots: [] };
 const spot = i => { const c = DB.by[i]; return c && (c.capll || c.lab); }, far = (a, b) => a && b && Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]) > .6;
 const wipe = () => { for (const k of ['xp', 'mp', 'co']) G.removeLines('tie' + k); G.removePoints('ties'); };
 export function clearTies() { T.iso = null; wipe(); }
 export function tieBox(c) { // one button per kind of line, to turn it on or off
-  const n = { xp: c.xp?.length, mp: c.mp?.length, co: T.iso === c.id ? T.n : 0 }; return `<div class="lays two three">${Object.entries(KINDS).filter(([k]) => k === 'co' || n[k]).map(([k, [name, col]]) => `<button class="lay ${off[k] ? '' : 'on'}" data-tie="${k}" aria-pressed="${!off[k]}" ${k === 'co' && !n.co ? 'hidden' : ''}><i style="background:${col}"></i><span>${name}</span><b>${n[k] || ''}</b></button>`).join('')}</div>`;
+  const n = { xp: c.xp?.length, mp: c.mp?.length, co: T.iso === c.id ? T.n : 0 }; return `<div class="lays two three">${Object.entries(KINDS).filter(([k]) => k === 'co' || n[k]).map(([k, [name, col]]) => `<button class="lay ${off[k] ? '' : 'on'}" data-tie="${k}" aria-pressed="${!off[k]}" ${k === 'co' && !n.co ? 'hidden' : ''}><i style="background:${col}"></i><span>${k === 'co' ? `<b>${n.co || ''}</b> ${name}` : name.replace('Top', 'Top ' + n[k])}</span></button>`).join('')}</div>`;
 }
 export const tieStage = () => T.iso && T.iso === S.sel && !S.mode ? Object.entries(KINDS).filter(([k]) => !off[k] && (k === 'co' ? T.n : DB.by[T.iso][k]?.length)).map(([, x]) => x) : []; // what the colors mean, for the stage
 export function tieKey(k, b) { off[k] = !off[k]; b.classList.toggle('on', !off[k]); b.setAttribute('aria-pressed', !off[k]); draw(); }

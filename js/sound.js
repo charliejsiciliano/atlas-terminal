@@ -1,11 +1,11 @@
 // Interface sounds: short clips from snd/ in normal audio players, which every browser plays reliably after a click.
-// Buttons and the background hum each have their own volume, starting at 15 and 40 with Sonar and Signal. Browsers keep a page silent until the first click. A pack has its own five button sounds; news, web and fly are shared.
+// Buttons and the background hum each have their own volume, both off until someone turns them up in Settings. Picking a sound while it is off starts it at 15 or 40. Browsers keep a page silent until the first click. A pack has its own five button sounds; news, web and fly are shared.
 export const PACKS = [['space', 'Space'], ['glass', 'Glass'], ['keys', 'Keyboard'], ['sonar', 'Sonar']], HUMS = [['void', 'Void'], ['wind', 'Wind'], ['orbit', 'Orbit'], ['signal', 'Signal']];
 const BTN = ['tick', 'off', 'on', 'close', 'open'], NAMES = [...BTN, 'news', 'web', 'fly']; // later ones win when two happen at once
 const get = k => { try { return localStorage.getItem(k); } catch { return null; } }, keep = (k, v) => { try { localStorage.setItem(k, v); } catch { } dispatchEvent(new Event('atlas-pref')); };
 const pct = v => Math.max(0, Math.min(100, Math.round(v) || 0)), one = (list, k, d) => list.some(p => p[0] === get(k)) ? get(k) : d;
-const DV = 15, DH = 40; // the defaults
-let vol = pct(get('atlas-vol') ?? DV), pack = one(PACKS, 'atlas-pack', 'sonar'), hv = pct(get('atlas-humvol') ?? DH), kind = one(HUMS, 'atlas-hum', 'signal'), used = false, next = null, lastFly = 0, vt = 0, ht = 0;
+const DV = 15, DH = 40; // where they start when switched on
+let vol = pct(get('atlas-vol') ?? 0), pack = one(PACKS, 'atlas-pack', 'sonar'), hv = pct(get('atlas-humvol') ?? 0), kind = one(HUMS, 'atlas-hum', 'signal'), used = false, next = null, lastFly = 0, vt = 0, ht = 0;
 const mk = () => { const x = new Audio(); x.preload = 'auto'; return x; }, hush = x => x.play().catch(() => { });
 
 // Loudness is written into the sound itself. iPhones ignore a page's volume setting (and hide that they do), so the players always run at full volume.
