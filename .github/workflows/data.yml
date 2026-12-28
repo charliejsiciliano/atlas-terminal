@@ -5,6 +5,7 @@ on:
     - cron: '47 15 * * 1'
     - cron: '23 9 * * 2'
     - cron: '23 9 * * 3'
+    - cron: '*/5 * * * *' # a short test that scheduled runs start at all, removed right after
     - cron: '41 10 2 * *' # store locations, once a month
   workflow_dispatch:
     inputs:
